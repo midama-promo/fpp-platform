@@ -1,0 +1,277 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+enum ReleaseType {
+  SINGLE
+  EP
+  ALBUM
+  // Legacy database enum value; video submissions are disabled in the application.
+  VIDEO
+}
+enum ReleaseStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  CORRECTIONS_REQUIRED
+  PROCESSING
+  DELIVERED
+  LIVE
+  REJECTED
+}
+enum RequestStatus {
+  SUBMITTED
+  IN_PROCESS
+  COMPLETED
+  REJECTED
+}
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  REJECTED
+}
+enum TrackWorkType {
+  ORIGINAL
+  COVER
+  AI_ASSISTED
+  FULLY_AI_GENERATED
+}
+enum LicenseType {
+  COPYRIGHT
+  CREATIVE_COMMONS
+}
+enum AssetKind {
+  AUDIO
+  INSTRUMENTAL
+  COVER_ART
+  // Legacy database enum value; video uploads are disabled in the application.
+  VIDEO
+  PAYMENT_PROOF
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  surname      String?
+  pendingEmail String?
+  role         UserRole @default(CLIENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  artists      Artist[]
+  sessions     Session[]
+  releases     Release[]
+  withdrawals Withdrawal[]
+  oacRequests  OacRequest[]
+  takedowns    TakedownRequest[]
+  auditLogs    AuditLog[] @relation("Actor")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId, expiresAt])
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  purpose   String   @default("SIGN_IN")
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  @@index([email, createdAt])
+}
+
+model Artist {
+  id             String   @id @default(cuid())
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name           String
+  spotifyUrl     String?
+  appleMusicUrl  String?
+  profileRequest Boolean  @default(false)
+  profileRequestStatus String?
+  profileRequestServices Json?
+  otherLinks     Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+  releaseCredits TrackArtist[]
+  primaryOn      Release[] @relation("PrimaryArtists")
+  @@index([ownerId, name])
+}
+
+model Release {
+  id                String @id @default(cuid())
+  ownerId           String
+  owner             User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title             String
+  primaryArtistName String?
+  type              ReleaseType
+  status            ReleaseStatus @default(DRAFT)
+  upc               String? @unique
+  catalogueNumber   String? @unique
+  smartlinkUrl      String?
+  releaseDate       DateTime?
+  genre             String?
+  lyricsLanguage    String?
+  instrumental      Boolean @default(false)
+  label             String @default("Mid-Ama Promo")
+  copyrightYear     Int?
+  copyrightHolder   String?
+  phonogramYear     Int?
+  phonogramHolder   String?
+  storeSelection    Json?
+  storeNotes        String?
+  youtubeContentId  Boolean @default(false)
+  metaRightsManager Boolean @default(false)
+  soundcloudMonetization Boolean @default(false)
+  versionLine       String?
+  licenseType       LicenseType @default(COPYRIGHT)
+  itunesAlbumPricing String?
+  itunesTrackPricing String?
+  territories       Json?
+  correctionReason  String?
+  correctionFields  Json?
+  rejectionReason   String?
+  presaveUrl        String?
+  royaltyCount      Decimal @default(0) @db.Decimal(14, 4)
+  streamCount       BigInt  @default(0)
+  rightsConfirmedAt DateTime?
+  youtubeExclusiveRightsConfirmedAt DateTime?
+  isLegacyCatalogue Boolean @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  primaryArtists    Artist[] @relation("PrimaryArtists")
+  tracks            Track[]
+  assets            Asset[]
+  takedowns         TakedownRequest[]
+  @@index([ownerId, status])
+}
+
+model Track {
+  id              String @id @default(cuid())
+  releaseId       String
+  release         Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  title           String
+  isrc            String?
+  iswc            String?
+  trackNumber     Int
+  explicit        Boolean @default(false)
+  workType        TrackWorkType @default(ORIGINAL)
+  instrumental    Boolean @default(false)
+  lyrics          String?
+  tiktokStartMs   Int?
+  trackPricing    String?
+  audioAssetId    String?
+  instrumentalAssetId String?
+  artists         TrackArtist[]
+  credits         TrackCredit[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@unique([releaseId, trackNumber])
+}
+
+model TrackArtist {
+  trackId  String
+  artistId String
+  role     String @default("PRIMARY")
+  track    Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  @@id([trackId, artistId, role])
+}
+
+model TrackCredit {
+  id        String @id @default(cuid())
+  trackId   String
+  track     Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  role      String
+  firstName String
+  lastName  String
+  instrument String?
+}
+
+model Asset {
+  id          String @id @default(cuid())
+  releaseId   String
+  release     Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  kind        AssetKind
+  objectKey   String @unique
+  fileName    String
+  mimeType    String
+  sizeBytes   BigInt
+  createdAt   DateTime @default(now())
+}
+
+model TakedownRequest {
+  id        String @id @default(cuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  releaseId String
+  release   Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  reason    String
+  status    RequestStatus @default(SUBMITTED)
+  adminNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OacRequest {
+  id             String @id @default(cuid())
+  userId         String
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mainChannelUrl String
+  topicChannelUrls Json
+  followerCount  Int
+  status         RequestStatus @default(SUBMITTED)
+  adminNote      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Withdrawal {
+  id          String @id @default(cuid())
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Decimal @db.Decimal(14, 2)
+  currency    String @default("USD")
+  payoutName  String
+  payoutMethod String
+  payoutDetailsEncrypted String
+  status      WithdrawalStatus @default(PENDING)
+  proofAssetKey String?
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String @id @default(cuid())
+  actorId    String?
+  actor      User? @relation("Actor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  @@index([entityType, entityId, createdAt])
+}
+

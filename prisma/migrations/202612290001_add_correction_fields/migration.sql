@@ -1,0 +1,1 @@
+ALTER TABLE "Release" ADD COLUMN IF NOT EXISTS "correctionFields" JSONB;

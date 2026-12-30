@@ -1,0 +1,8 @@
+name = "fpp-platform"
+pages_build_output_dir = "./out"
+compatibility_date = "2026-12-28"
+compatibility_flags = ["nodejs_compat"]
+
+[[r2_buckets]]
+binding = "FILES_BUCKET"
+bucket_name = "fpp-platform-files"

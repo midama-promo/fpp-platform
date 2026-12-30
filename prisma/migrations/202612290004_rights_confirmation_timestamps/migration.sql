@@ -1,0 +1,2 @@
+ALTER TABLE "Release" ADD COLUMN IF NOT EXISTS "rightsConfirmedAt" TIMESTAMPTZ;
+ALTER TABLE "Release" ADD COLUMN IF NOT EXISTS "youtubeExclusiveRightsConfirmedAt" TIMESTAMPTZ;

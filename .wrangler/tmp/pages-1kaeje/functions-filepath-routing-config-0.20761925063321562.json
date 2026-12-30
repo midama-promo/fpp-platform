@@ -1,0 +1,309 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/admin/clients/impersonate/exit",
+      "mountPath": "/api/admin/clients/impersonate",
+      "method": "POST",
+      "module": [
+        "api/admin/clients/impersonate/exit.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/assets/download",
+      "mountPath": "/api/admin/assets",
+      "method": "GET",
+      "module": [
+        "api/admin/assets/download.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/clients/impersonate",
+      "mountPath": "/api/admin/clients/impersonate",
+      "method": "POST",
+      "module": [
+        "api/admin/clients/impersonate/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/legacy/complete",
+      "mountPath": "/api/admin/legacy",
+      "method": "POST",
+      "module": [
+        "api/admin/legacy/complete.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/withdrawals/proof",
+      "mountPath": "/api/admin/withdrawals",
+      "method": "POST",
+      "module": [
+        "api/admin/withdrawals/proof.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/releases/:id",
+      "mountPath": "/api/admin/releases",
+      "method": "PATCH",
+      "module": [
+        "api/admin/releases/[id].ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/admin/requests/:id",
+      "mountPath": "/api/admin/requests",
+      "method": "PATCH",
+      "module": [
+        "api/admin/requests/[id].ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/admin/clients",
+      "mountPath": "/api/admin/clients",
+      "method": "GET",
+      "module": [
+        "api/admin/clients/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/clients",
+      "mountPath": "/api/admin/clients",
+      "method": "PATCH",
+      "module": [
+        "api/admin/clients/index.ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/admin/clients",
+      "mountPath": "/api/admin/clients",
+      "method": "POST",
+      "module": [
+        "api/admin/clients/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/legacy",
+      "mountPath": "/api/admin/legacy",
+      "method": "POST",
+      "module": [
+        "api/admin/legacy/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/admin/overview",
+      "mountPath": "/api/admin",
+      "method": "GET",
+      "module": [
+        "api/admin/overview.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/releases",
+      "mountPath": "/api/admin/releases",
+      "method": "GET",
+      "module": [
+        "api/admin/releases/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/admin/requests",
+      "mountPath": "/api/admin/requests",
+      "method": "GET",
+      "module": [
+        "api/admin/requests/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/assets/complete",
+      "mountPath": "/api/assets",
+      "method": "POST",
+      "module": [
+        "api/assets/complete.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/assets/upload",
+      "mountPath": "/api/assets",
+      "method": "POST",
+      "module": [
+        "api/assets/upload.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/auth/logout",
+      "mountPath": "/api/auth",
+      "method": "POST",
+      "module": [
+        "api/auth/logout.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/auth/me",
+      "mountPath": "/api/auth",
+      "method": "GET",
+      "module": [
+        "api/auth/me.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/auth/request-code",
+      "mountPath": "/api/auth",
+      "method": "POST",
+      "module": [
+        "api/auth/request-code.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/auth/verify-code",
+      "mountPath": "/api/auth",
+      "method": "POST",
+      "module": [
+        "api/auth/verify-code.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/releases/submit",
+      "mountPath": "/api/releases",
+      "method": "POST",
+      "module": [
+        "api/releases/submit.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/releases/:id",
+      "mountPath": "/api/releases",
+      "method": "GET",
+      "module": [
+        "api/releases/[id].ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/releases/:id",
+      "mountPath": "/api/releases",
+      "method": "PATCH",
+      "module": [
+        "api/releases/[id].ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/artists",
+      "mountPath": "/api/artists",
+      "method": "GET",
+      "module": [
+        "api/artists/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/artists",
+      "mountPath": "/api/artists",
+      "method": "PATCH",
+      "module": [
+        "api/artists/index.ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/artists",
+      "mountPath": "/api/artists",
+      "method": "POST",
+      "module": [
+        "api/artists/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/oac",
+      "mountPath": "/api/oac",
+      "method": "GET",
+      "module": [
+        "api/oac/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/oac",
+      "mountPath": "/api/oac",
+      "method": "POST",
+      "module": [
+        "api/oac/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/profile",
+      "mountPath": "/api/profile",
+      "method": "GET",
+      "module": [
+        "api/profile/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/profile",
+      "mountPath": "/api/profile",
+      "method": "PATCH",
+      "module": [
+        "api/profile/index.ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/profile",
+      "mountPath": "/api/profile",
+      "method": "POST",
+      "module": [
+        "api/profile/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/profile",
+      "mountPath": "/api/profile",
+      "method": "PUT",
+      "module": [
+        "api/profile/index.ts:onRequestPut"
+      ]
+    },
+    {
+      "routePath": "/api/releases",
+      "mountPath": "/api/releases",
+      "method": "GET",
+      "module": [
+        "api/releases/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/releases",
+      "mountPath": "/api/releases",
+      "method": "POST",
+      "module": [
+        "api/releases/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/royalties",
+      "mountPath": "/api/royalties",
+      "method": "GET",
+      "module": [
+        "api/royalties/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/royalties",
+      "mountPath": "/api/royalties",
+      "method": "POST",
+      "module": [
+        "api/royalties/index.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/takedowns",
+      "mountPath": "/api/takedowns",
+      "method": "GET",
+      "module": [
+        "api/takedowns/index.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/takedowns",
+      "mountPath": "/api/takedowns",
+      "method": "POST",
+      "module": [
+        "api/takedowns/index.ts:onRequestPost"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

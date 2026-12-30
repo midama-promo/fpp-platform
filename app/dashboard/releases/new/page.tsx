@@ -1269,49 +1269,72 @@ export default function NewRelease() {
                 )}
               </div>
 
-              <div className="mt-5 grid gap-4 md:grid-cols-2">
-                <label className="block rounded-2xl border border-dashed border-white/25 bg-black/20 p-4 text-sm transition hover:border-white/40">
-                  <span className="font-semibold">Track audio · MP3 only</span>
-                  <span className="mt-1 block text-xs text-zinc-500">
-                    Upload this track&apos;s own MP3 file.
-                  </span>
-                  <input
-                    type="file"
-                    accept=".mp3,audio/mpeg"
-                    className="mt-3 block w-full text-xs"
-                    onChange={(e) => updateTrack(i, { audio: e.target.files?.[0] || null })}
-                  />
-                  {t.audio && (
-                    <>
-                      <span className="mt-2 block text-xs text-emerald-300">
-                        {t.audio.name}
-                      </span>
-                      <AudioFilePreview file={t.audio} />
-                    </>
-                  )}
-                </label>
-                <label className="block rounded-2xl border border-dashed border-white/25 bg-black/20 p-4 text-sm transition hover:border-white/40">
-                  <span className="font-semibold">Optional instrumental · MP3</span>
-                  <span className="mt-1 block text-xs text-zinc-500">
-                    Uses this track&apos;s metadata; lyrics stay attached to the vocal version.
-                  </span>
-                  <input
-                    type="file"
-                    accept=".mp3,audio/mpeg"
-                    className="mt-3 block w-full text-xs"
-                    onChange={(e) =>
-                      updateTrack(i, { instrumentalFile: e.target.files?.[0] || null })
-                    }
-                  />
-                  {t.instrumentalFile && (
-                    <>
-                      <span className="mt-2 block text-xs text-emerald-300">
-                        {t.instrumentalFile.name}
-                      </span>
-                      <AudioFilePreview file={t.instrumentalFile} />
-                    </>
-                  )}
-                </label>
+              <div className="mt-5 space-y-4">
+                <div className="rounded-2xl border-2 border-sky-400/40 bg-sky-400/[0.06] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold tracking-wide text-sky-100">
+                      1. MAIN AUDIO — ORIGINAL SONG
+                    </span>
+                    <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                      REQUIRED
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                    Upload the actual song that will be distributed to streaming platforms.
+                    This is the main release audio, with vocals if the song has vocals.
+                  </p>
+                  <label className="mt-3 block text-sm font-semibold text-sky-100">
+                    Choose MAIN SONG MP3
+                    <input
+                      type="file"
+                      accept=".mp3,audio/mpeg"
+                      className="mt-2 block w-full rounded-lg border border-sky-300/20 bg-black/30 p-3 text-xs font-normal text-zinc-200 file:mr-3 file:rounded-md file:border-0 file:bg-sky-200 file:px-3 file:py-2 file:font-semibold file:text-slate-950"
+                      onChange={(e) => updateTrack(i, { audio: e.target.files?.[0] || null })}
+                    />
+                    {t.audio && (
+                      <>
+                        <span className="mt-2 block text-xs font-medium text-emerald-300">
+                          Main audio selected: {t.audio.name}
+                        </span>
+                        <AudioFilePreview file={t.audio} />
+                      </>
+                    )}
+                  </label>
+                </div>
+
+                <div className="rounded-2xl border border-violet-300/30 bg-violet-400/[0.05] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold tracking-wide text-violet-100">
+                      2. INSTRUMENTAL VERSION
+                    </span>
+                    <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-zinc-300">
+                      OPTIONAL
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                    Upload a separate instrumental-only version without lead vocals, if available.
+                    This is optional and does NOT replace the main song above.
+                  </p>
+                  <label className="mt-3 block text-sm font-semibold text-violet-100">
+                    Choose INSTRUMENTAL MP3 (optional)
+                    <input
+                      type="file"
+                      accept=".mp3,audio/mpeg"
+                      className="mt-2 block w-full rounded-lg border border-violet-300/20 bg-black/30 p-3 text-xs font-normal text-zinc-200 file:mr-3 file:rounded-md file:border-0 file:bg-violet-200 file:px-3 file:py-2 file:font-semibold file:text-slate-950"
+                      onChange={(e) =>
+                        updateTrack(i, { instrumentalFile: e.target.files?.[0] || null })
+                      }
+                    />
+                    {t.instrumentalFile && (
+                      <>
+                        <span className="mt-2 block text-xs font-medium text-emerald-300">
+                          Instrumental selected: {t.instrumentalFile.name}
+                        </span>
+                        <AudioFilePreview file={t.instrumentalFile} />
+                      </>
+                    )}
+                  </label>
+                </div>
               </div>
 
               <div className="mt-5">

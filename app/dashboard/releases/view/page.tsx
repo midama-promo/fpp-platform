@@ -1381,35 +1381,68 @@ export default function ReleaseView() {
                         {track.audioAssetId ? 'Main audio uploaded' : 'Main audio required'}
                       </span>
                     </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <label className="block text-xs text-zinc-300">
-                        {track.audioAssetId ? 'Replace main audio (MP3)' : 'Upload main audio (MP3)'}
-                        <input
-                          type="file"
-                          accept=".mp3,audio/mpeg"
-                          className="mt-2 block w-full"
-                          disabled={busy}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) uploadAsset(track.id, file, 'AUDIO');
-                            event.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
-                      <label className="block text-xs text-zinc-300">
-                        {track.instrumentalAssetId ? 'Replace instrumental (MP3)' : 'Optional instrumental (MP3)'}
-                        <input
-                          type="file"
-                          accept=".mp3,audio/mpeg"
-                          className="mt-2 block w-full"
-                          disabled={busy}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) uploadAsset(track.id, file, 'INSTRUMENTAL');
-                            event.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
+                    <div className="mt-4 space-y-4">
+                      <div className="rounded-xl border-2 border-sky-400/40 bg-sky-400/[0.06] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-bold tracking-wide text-sky-100">
+                            1. MAIN AUDIO — ORIGINAL SONG
+                          </p>
+                          <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                            track.audioAssetId
+                              ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200'
+                              : 'border-amber-300/30 bg-amber-300/10 text-amber-200'
+                          }`}>
+                            {track.audioAssetId ? 'Uploaded' : 'REQUIRED'}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                          Upload the actual song that should be distributed to streaming platforms.
+                          This is the main release audio, with vocals if the song has vocals.
+                        </p>
+                        <label className="mt-3 block text-sm font-semibold text-sky-100">
+                          {track.audioAssetId ? 'Replace main song MP3' : 'Choose MAIN SONG MP3'}
+                          <input
+                            type="file"
+                            accept=".mp3,audio/mpeg"
+                            className="mt-2 block w-full rounded-lg border border-sky-300/20 bg-black/30 p-3 text-xs font-normal text-zinc-200 file:mr-3 file:rounded-md file:border-0 file:bg-sky-200 file:px-3 file:py-2 file:font-semibold file:text-slate-950"
+                            disabled={busy}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              if (file) uploadAsset(track.id, file, 'AUDIO');
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="rounded-xl border border-violet-300/30 bg-violet-400/[0.05] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-bold tracking-wide text-violet-100">
+                            2. INSTRUMENTAL VERSION
+                          </p>
+                          <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
+                            OPTIONAL
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                          Upload a separate instrumental-only version without lead vocals, if available.
+                          This file is optional and does NOT replace the main song above.
+                        </p>
+                        <label className="mt-3 block text-sm font-semibold text-violet-100">
+                          {track.instrumentalAssetId ? 'Replace instrumental MP3' : 'Choose INSTRUMENTAL MP3 (optional)'}
+                          <input
+                            type="file"
+                            accept=".mp3,audio/mpeg"
+                            className="mt-2 block w-full rounded-lg border border-violet-300/20 bg-black/30 p-3 text-xs font-normal text-zinc-200 file:mr-3 file:rounded-md file:border-0 file:bg-violet-200 file:px-3 file:py-2 file:font-semibold file:text-slate-950"
+                            disabled={busy}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              if (file) uploadAsset(track.id, file, 'INSTRUMENTAL');
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
                 ))}

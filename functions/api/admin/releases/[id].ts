@@ -23,26 +23,6 @@ const WORK_TYPES = new Set([
 
 const CREDIT_ROLES = new Set(['COMPOSER', 'PRODUCER', 'LYRICIST', 'PERFORMER']);
 
-/**
- * Valid status transitions enforcing the FPP release progression:
- * IN_REVIEW -> PROCESSING -> DELIVERED -> LIVE
- * Admins can always re-save the current status when editing metadata or links.
- */
-const ALLOWED_TRANSITIONS: Record<string, Set<string>> = {
-  DRAFT: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'REJECTED']),
-  SUBMITTED: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'REJECTED']),
-  IN_REVIEW: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'PROCESSING', 'REJECTED']),
-  CORRECTIONS_REQUIRED: new Set(['CORRECTIONS_REQUIRED', 'IN_REVIEW', 'PROCESSING', 'REJECTED']),
-  PROCESSING: new Set(['PROCESSING', 'IN_REVIEW', 'CORRECTIONS_REQUIRED', 'DELIVERED', 'REJECTED']),
-  DELIVERED: new Set(['DELIVERED', 'PROCESSING', 'LIVE', 'REJECTED']),
-  LIVE: new Set(['LIVE', 'DELIVERED', 'REJECTED', 'TAKEDOWN_REQUESTED']),
-  TAKEDOWN_REQUESTED: new Set(['TAKEDOWN_REQUESTED', 'TAKEDOWN_PROCESSING', 'TAKEDOWN_REJECTED']),
-  TAKEDOWN_PROCESSING: new Set(['TAKEDOWN_PROCESSING', 'TAKEDOWN_COMPLETED', 'TAKEDOWN_REJECTED']),
-  TAKEDOWN_REJECTED: new Set(['TAKEDOWN_REJECTED', 'TAKEDOWN_REQUESTED']),
-  TAKEDOWN_COMPLETED: new Set(['TAKEDOWN_COMPLETED']),
-  REJECTED: new Set(['REJECTED', 'IN_REVIEW']),
-};
-
 export const onRequestPatch = async ({
   request,
   env,
@@ -97,15 +77,7 @@ export const onRequestPatch = async ({
 
     const old = existing[0];
     const previousStatus = String(old.status);
-    const allowedNext = ALLOWED_TRANSITIONS[previousStatus] ?? new Set(STATUSES);
-    if (!allowedNext.has(status)) {
-      return json(
-        {
-          error: `Cannot move release from ${previousStatus.replaceAll('_', ' ')} directly to ${status.replaceAll('_', ' ')}. Follow the progression: IN REVIEW → PROCESSING → DELIVERED → LIVE.`,
-        },
-        409
-      );
-    }
+
 
     const nextPresaveUrl =
       body.presaveUrl === undefined

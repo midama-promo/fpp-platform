@@ -12,7 +12,6 @@ import {
   Trash2,
   UserPlus,
   X,
-  Trash2,
 } from 'lucide-react';
 import Loading from '../../../../components/Loading';
 

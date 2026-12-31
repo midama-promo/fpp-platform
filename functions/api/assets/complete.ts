@@ -135,11 +135,15 @@ export const onRequestPost = async ({
 
     const sql = db(env);
 
+    // Re-check ownership and operational status at completion time. A signed
+    // URL issued while Draft must not be usable to attach an asset after the
+    // client release has moved to another status.
     const releases = await sql`
-      SELECT "id"
+      SELECT "id", "status"
       FROM "Release"
       WHERE "id" = ${releaseId}
         AND ("ownerId" = ${user.id} OR ${user.role} = 'ADMIN')
+        AND (${user.role} = 'ADMIN' OR "status" = 'DRAFT')
       LIMIT 1
     `;
 
@@ -202,35 +206,42 @@ export const onRequestPost = async ({
     const assetId = crypto.randomUUID();
     const cleanFileName = fileName.trim();
 
-    await sql`
+    // Final, atomic eligibility check at asset registration. This closes the
+    // gap between the initial authorisation check and the R2 HEAD request.
+    const registered = await sql`
+      WITH eligible_release AS (
+        SELECT "id"
+        FROM "Release"
+        WHERE "id" = ${releaseId}
+          AND ("ownerId" = ${user.id} OR ${user.role} = 'ADMIN')
+          AND (${user.role} = 'ADMIN' OR "status" = 'DRAFT')
+        FOR UPDATE
+      )
       INSERT INTO "Asset" (
-        "id",
-        "releaseId",
-        "kind",
-        "objectKey",
-        "fileName",
-        "mimeType",
-        "sizeBytes"
+        "id", "releaseId", "kind", "objectKey", "fileName", "mimeType", "sizeBytes"
       )
-      VALUES (
-        ${assetId},
-        ${releaseId},
-        ${kind},
-        ${objectKey},
-        ${cleanFileName},
-        ${mimeType},
-        ${sizeBytes}
-      )
+      SELECT ${assetId}, eligible_release."id", ${kind}, ${objectKey}, ${cleanFileName}, ${mimeType}, ${sizeBytes}
+      FROM eligible_release
+      RETURNING "id"
     `;
+    if (registered.length === 0) {
+      return json({ error: 'The release is no longer eligible for this upload.' }, 409);
+    }
 
     if (trackId && kind === 'AUDIO') {
       const updatedTracks = await sql`
+        WITH eligible_release AS (
+          SELECT r."id" FROM "Release" r
+          WHERE r."id" = ${releaseId}
+            AND (r."ownerId" = ${user.id} OR ${user.role} = 'ADMIN')
+            AND (${user.role} = 'ADMIN' OR r."status" = 'DRAFT')
+          FOR UPDATE
+        )
         UPDATE "Track"
-        SET
-          "audioAssetId" = ${assetId},
-          "updatedAt" = NOW()
+        SET "audioAssetId" = ${assetId}, "updatedAt" = NOW()
         WHERE "id" = ${trackId}
           AND "releaseId" = ${releaseId}
+          AND EXISTS (SELECT 1 FROM eligible_release)
         RETURNING "id"
       `;
 
@@ -249,12 +260,18 @@ export const onRequestPost = async ({
 
     if (trackId && kind === 'INSTRUMENTAL') {
       const updatedTracks = await sql`
+        WITH eligible_release AS (
+          SELECT r."id" FROM "Release" r
+          WHERE r."id" = ${releaseId}
+            AND (r."ownerId" = ${user.id} OR ${user.role} = 'ADMIN')
+            AND (${user.role} = 'ADMIN' OR r."status" = 'DRAFT')
+          FOR UPDATE
+        )
         UPDATE "Track"
-        SET
-          "instrumentalAssetId" = ${assetId},
-          "updatedAt" = NOW()
+        SET "instrumentalAssetId" = ${assetId}, "updatedAt" = NOW()
         WHERE "id" = ${trackId}
           AND "releaseId" = ${releaseId}
+          AND EXISTS (SELECT 1 FROM eligible_release)
         RETURNING "id"
       `;
 

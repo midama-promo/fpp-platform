@@ -1,4 +1,5 @@
 import { currentUser, db, json, type Env } from '../../../_lib/auth';
+import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { isValidHttpsUrl } from '../../../_lib/r2';
 
 const STATUSES = [
@@ -86,6 +87,7 @@ export const onRequestPatch = async ({
         r."presaveUrl",
         r."smartlinkUrl",
         r."type",
+        EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown",
         u."email"
       FROM "Release" r
       JOIN "User" u ON u."id" = r."ownerId"
@@ -99,6 +101,9 @@ export const onRequestPatch = async ({
 
     const old = existing[0];
     const previousStatus = String(old.status);
+    if (old.hasTakedown) {
+      return json({ error: 'This release has a takedown request. Manage its lifecycle from Service Requests.' }, 409);
+    }
     const allowedNext = ALLOWED_TRANSITIONS[previousStatus] ?? new Set(STATUSES);
     if (!allowedNext.has(status)) {
       return json(
@@ -396,6 +401,7 @@ export const onRequestPatch = async ({
       UPDATE "Release"
       SET
         "status" = ${status}::"ReleaseStatus",
+        "royaltyEligible" = CASE WHEN ${status} = 'LIVE' THEN TRUE ELSE "royaltyEligible" END,
         "correctionReason" = ${status === 'CORRECTIONS_REQUIRED' ? reason : null},
         "rejectionReason" = ${status === 'REJECTED' ? reason : null},
         "correctionFields" = ${JSON.stringify(
@@ -480,5 +486,72 @@ export const onRequestPatch = async ({
   } catch (error) {
     console.error('Admin release update failed:', error);
     return json({ error: 'Could not update release.' }, 500);
+  }
+};
+
+export const onRequestDelete = async ({ request, env, params }: { request: Request; env: Env; params: { id: string } }) => {
+  try {
+    const user = await currentUser(request, env);
+    if (!user) return json({ error: 'Please sign in.' }, 401);
+    if (user.role !== 'ADMIN') return json({ error: 'Administrator access required.' }, 403);
+
+    const sql = db(env);
+    const rows = await sql`
+      SELECT r."id", r."status", r."royaltyCount", r."royaltyEligible", r."streamCount",
+             (SELECT COUNT(*)::int FROM "StreamReport" sr WHERE sr."releaseId" = r."id") AS "streamReportCount",
+             (SELECT COUNT(*)::int FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "takedownCount"
+      FROM "Release" r WHERE r."id" = ${params.id} LIMIT 1
+    `;
+    if (!rows.length) return json({ error: 'Release not found.' }, 404);
+    const release = rows[0];
+    if (String(release.status) !== 'SUBMITTED') {
+      return json({ error: 'Only releases with status exactly SUBMITTED can be deleted.' }, 409);
+    }
+    if (release.royaltyEligible || Number(release.royaltyCount || 0) !== 0 || Number(release.streamCount || 0) !== 0 || Number(release.streamReportCount || 0) > 0 || Number(release.takedownCount || 0) > 0) {
+      return json({ error: 'This release has financial or historical records and is protected from deletion.' }, 409);
+    }
+
+    const assets = await sql`SELECT "objectKey" FROM "Asset" WHERE "releaseId" = ${params.id}`;
+    // Conditional delete rechecks status and financial guards to prevent a race.
+    const deleted = await sql`
+      DELETE FROM "Release" r
+      WHERE r."id" = ${params.id}
+        AND r."status" = 'SUBMITTED'
+        AND r."royaltyEligible" = FALSE
+        AND r."royaltyCount" = 0
+        AND r."streamCount" = 0
+        AND NOT EXISTS (SELECT 1 FROM "StreamReport" sr WHERE sr."releaseId" = r."id")
+        AND NOT EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id")
+      RETURNING r."id"
+    `;
+    if (!deleted.length) return json({ error: 'The release changed or became protected. Refresh and try again.' }, 409);
+
+    try {
+      await sql`
+        INSERT INTO "AuditLog" ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
+        VALUES (${crypto.randomUUID()}, ${user.id}, 'RELEASE_DELETED', 'Release', ${params.id}, ${JSON.stringify({ previousStatus: 'SUBMITTED', assetCount: assets.length })}::jsonb, NOW())
+      `;
+    } catch (auditError) {
+      console.error('Release deletion audit log failed:', auditError);
+    }
+
+    let storageCleanupComplete = true;
+    if (assets.length && env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
+      const client = new S3Client({ region: 'auto', endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
+      for (const asset of assets) {
+        try {
+          await client.send(new DeleteObjectCommand({ Bucket: 'fpp-platform-files', Key: String(asset.objectKey) }));
+        } catch (storageError) {
+          storageCleanupComplete = false;
+          console.error('Deleted release but could not clean up its R2 object:', storageError);
+        }
+      }
+    } else if (assets.length) {
+      storageCleanupComplete = false;
+    }
+    return json({ ok: true, storageCleanupComplete, message: storageCleanupComplete ? 'Release deleted.' : 'Release deleted from FPP. One or more storage objects may require cleanup.' });
+  } catch (error) {
+    console.error('Release deletion failed:', error);
+    return json({ error: 'Could not delete release.' }, 500);
   }
 };

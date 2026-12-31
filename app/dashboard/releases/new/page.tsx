@@ -304,16 +304,16 @@ export default function NewRelease() {
     setArtistMessage('Saving artist profile…');
     try {
       const profileRequestServices = [
-        ...(requestSpotifyProfile && !spotify.trim() ? ['SPOTIFY'] : []),
-        ...(requestAppleProfile && !apple.trim() ? ['APPLE_MUSIC'] : []),
+        ...(requestSpotifyProfile ? ['SPOTIFY'] : []),
+        ...(requestAppleProfile ? ['APPLE_MUSIC'] : []),
       ];
       const r = await fetch('/api/artists', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: artistName.trim(),
-          spotifyUrl: spotify.trim(),
-          appleMusicUrl: apple.trim(),
+          spotifyUrl: requestSpotifyProfile ? '' : spotify.trim(),
+          appleMusicUrl: requestAppleProfile ? '' : apple.trim(),
           profileRequest: profileRequestServices.length > 0,
           profileRequestServices,
         }),
@@ -1275,17 +1275,20 @@ export default function NewRelease() {
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
-                <label className="block rounded-2xl border border-dashed border-white/25 bg-black/20 p-4 text-sm transition hover:border-white/40">
-                  <span className="font-semibold">Track audio · MP3 only</span>
+                <div className="rounded-2xl border border-sky-300/30 bg-sky-300/[.05] p-4 text-sm transition hover:border-sky-200/50">
+                  <span className="font-semibold text-sky-100">MAIN AUDIO FILE · REQUIRED MP3</span>
                   <span className="mt-1 block text-xs text-zinc-500">
                     Upload this track&apos;s own MP3 file.
                   </span>
-                  <input
-                    type="file"
-                    accept=".mp3,audio/mpeg"
-                    className="mt-3 block w-full text-xs"
-                    onChange={(e) => updateTrack(i, { audio: e.target.files?.[0] || null })}
-                  />
+                  <label className="mt-3 block text-xs text-zinc-300">Select main MP3
+                    <input
+                      key={`main-audio-${i}-${t.audio?.name || 'empty'}-${t.audio?.lastModified || 0}`}
+                      type="file"
+                      accept=".mp3,audio/mpeg"
+                      className="mt-2 block w-full text-xs"
+                      onChange={(e) => updateTrack(i, { audio: e.target.files?.[0] || null })}
+                    />
+                  </label>
                   {t.audio && (
                     <>
                       <span className="mt-2 block text-xs text-emerald-300">
@@ -1297,20 +1300,21 @@ export default function NewRelease() {
                       </button>
                     </>
                   )}
-                </label>
-                <label className="block rounded-2xl border border-dashed border-white/25 bg-black/20 p-4 text-sm transition hover:border-white/40">
-                  <span className="font-semibold">Optional instrumental · MP3</span>
+                </div>
+                <div className="rounded-2xl border border-violet-300/30 bg-violet-300/[.05] p-4 text-sm transition hover:border-violet-200/50">
+                  <span className="font-semibold text-violet-100">INSTRUMENTAL FILE · OPTIONAL MP3</span>
                   <span className="mt-1 block text-xs text-zinc-500">
                     Uses this track&apos;s metadata; lyrics stay attached to the vocal version.
                   </span>
-                  <input
-                    type="file"
-                    accept=".mp3,audio/mpeg"
-                    className="mt-3 block w-full text-xs"
-                    onChange={(e) =>
-                      updateTrack(i, { instrumentalFile: e.target.files?.[0] || null })
-                    }
-                  />
+                  <label className="mt-3 block text-xs text-zinc-300">Select instrumental MP3
+                    <input
+                      key={`instrumental-${i}-${t.instrumentalFile?.name || 'empty'}-${t.instrumentalFile?.lastModified || 0}`}
+                      type="file"
+                      accept=".mp3,audio/mpeg"
+                      className="mt-2 block w-full text-xs"
+                      onChange={(e) => updateTrack(i, { instrumentalFile: e.target.files?.[0] || null })}
+                    />
+                  </label>
                   {t.instrumentalFile && (
                     <>
                       <span className="mt-2 block text-xs text-emerald-300">
@@ -1322,7 +1326,7 @@ export default function NewRelease() {
                       </button>
                     </>
                   )}
-                </label>
+                </div>
               </div>
 
               <div className="mt-5">
@@ -1580,44 +1584,22 @@ export default function NewRelease() {
                   onChange={(e) => setArtistName(e.target.value)}
                   placeholder="Artist or group name"
                 />
-                <input
-                  className={field}
-                  value={spotify}
-                  onChange={(e) => setSpotify(e.target.value)}
-                  placeholder="Spotify artist URL (optional)"
-                />
-                <input
-                  className={field}
-                  value={apple}
-                  onChange={(e) => setApple(e.target.value)}
-                  placeholder="Apple Music artist URL (optional)"
-                />
+                {!requestSpotifyProfile && <input className={field} value={spotify} onChange={(e) => setSpotify(e.target.value)} placeholder="Spotify artist URL (optional)" />}
+                {!requestAppleProfile && <input className={field} value={apple} onChange={(e) => setApple(e.target.value)} placeholder="Apple Music artist URL (optional)" />}
               </div>
               <div className="mt-4 space-y-2 text-sm">
                 <p className="text-xs text-zinc-400">
                   If the artist has no profile link yet, you can request each profile
                   separately.
                 </p>
-                {!spotify.trim() && (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={requestSpotifyProfile}
-                      onChange={(e) => setRequestSpotifyProfile(e.target.checked)}
-                    />
-                    Request a new Spotify artist profile
-                  </label>
-                )}
-                {!apple.trim() && (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={requestAppleProfile}
-                      onChange={(e) => setRequestAppleProfile(e.target.checked)}
-                    />
-                    Request a new Apple Music artist profile
-                  </label>
-                )}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={requestSpotifyProfile} onChange={(e) => { setRequestSpotifyProfile(e.target.checked); if (e.target.checked) setSpotify(''); }} />
+                  Request a new Spotify artist profile
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={requestAppleProfile} onChange={(e) => { setRequestAppleProfile(e.target.checked); if (e.target.checked) setApple(''); }} />
+                  Request a new Apple Music artist profile
+                </label>
               </div>
               {artistMessage && (
                 <p

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Download, ExternalLink, Upload } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Upload, Trash2 } from 'lucide-react';
 import Loading from '../../../../components/Loading';
 import { genres, languages } from '../../../../lib/metadata';
 
@@ -12,6 +12,8 @@ const STATUSES = [
   'PROCESSING',
   'DELIVERED',
   'LIVE',
+  'TAKEDOWN_REQUESTED',
+  'COMPLETED',
   'REJECTED',
 ];
 
@@ -228,6 +230,23 @@ export default function AdminReleaseView() {
     }
   }
 
+  async function deleteRelease() {
+    if (!id || loading || data?.release?.status !== 'SUBMITTED') return;
+    if (!window.confirm('Delete this submitted release? This removes its track and asset records and cannot be undone.')) return;
+    setLoading(true);
+    setNote('');
+    try {
+      const response = await fetch(`/api/admin/releases/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not delete release.');
+      window.location.assign('/admin/releases');
+    } catch (error) {
+      setNoteTone('error');
+      setNote(error instanceof Error ? error.message : 'Could not delete release.');
+      setLoading(false);
+    }
+  }
+
   async function saveChanges() {
     if (!id || loading) return;
     if (!title.trim()) {
@@ -320,8 +339,9 @@ export default function AdminReleaseView() {
   const activeStepIndex = PIPELINE.indexOf(release.status);
 
   return (
-    <main className="min-h-screen px-5 py-8 md:px-10">
-      <div className="mx-auto max-w-5xl animate-fade-up">
+    <main className="relative isolate min-h-screen overflow-hidden px-5 py-8 md:px-10">
+      {coverAsset && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden"><img src={`/api/admin/assets/download?assetId=${encodeURIComponent(coverAsset.id)}&inline=1`} alt="" className="h-full w-full scale-110 object-cover opacity-30 blur-3xl" /><div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/90 to-black" /></div>}
+      <div className="relative z-10 mx-auto max-w-5xl animate-fade-up">
         <Link
           href="/admin/releases"
           className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -362,6 +382,8 @@ export default function AdminReleaseView() {
               Catalogue No: {release.catalogueNumber || 'Not assigned'} · Current status:{' '}
               {String(release.status || '').replaceAll('_', ' ')}
             </p>
+            {release.status === 'SUBMITTED' && <button type="button" onClick={deleteRelease} disabled={loading} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-400/10 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-400/20 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Delete submitted release</button>}
+            {release.hasTakedown && <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown lifecycle is managed from Service Requests. Current release status: {String(release.status).replaceAll('_', ' ')}.</p>}
           </div>
         </section>
 
@@ -892,6 +914,7 @@ export default function AdminReleaseView() {
               className={fieldClass}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
+              disabled={Boolean(release.hasTakedown)}
             >
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
@@ -914,7 +937,7 @@ export default function AdminReleaseView() {
           <button
             type="button"
             onClick={saveChanges}
-            disabled={loading}
+            disabled={loading || Boolean(release.hasTakedown)}
             className="mt-5 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-black disabled:opacity-50"
           >
             {loading ? 'Saving changes…' : 'Save release & review decision'}

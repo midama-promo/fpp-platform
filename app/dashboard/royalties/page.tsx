@@ -101,9 +101,7 @@ export default function Royalties() {
             Royalties &amp; withdrawals
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-zinc-400">
-            Royalties are recorded manually by Mid-Ama Promo across your live releases.
-            Withdrawal requests are reviewed and paid manually via bank transfer (no
-            automated Wise integration is connected).
+            Review the earnings reported for your live releases and track your bank transfer requests below.
           </p>
         </div>
 
@@ -136,7 +134,7 @@ export default function Royalties() {
                     <p className="mt-1 text-sm font-semibold tracking-wide text-white/90">MID-AMA PROMO · ARTIST ROYALTIES</p>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-white/55">
-                    <ShieldCheck className="h-4 w-4" /> Manually verified records
+                    <ShieldCheck className="h-4 w-4" /> Account records
                   </div>
                 </div>
                 <div className="pointer-events-none absolute bottom-8 right-8 h-12 w-16 rounded-xl border border-white/10 bg-white/[0.06] opacity-70" />
@@ -190,7 +188,7 @@ export default function Royalties() {
                             {Number(r.streamCount || 0).toLocaleString()} streams
                           </p>
                           <p className="mt-1 text-[11px] text-zinc-500">
-                            Earnings recorded manually by Mid-Ama Promo
+                            Reported release earnings
                           </p>
                         </div>
                         <div className="text-right text-2xl font-extrabold tabular-nums sm:text-3xl">
@@ -212,8 +210,7 @@ export default function Royalties() {
                 <h2 className="text-lg font-semibold">Request a bank transfer</h2>
               </div>
               <p className="text-xs text-zinc-400">
-                Enter your bank account details only. Requests are processed manually by
-                the Mid-Ama Promo team. Never enter card details, PINs or CVVs.
+                Enter your bank account details only. Never enter full card numbers, PINs or CVVs.
               </p>
               <input
                 required

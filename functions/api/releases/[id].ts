@@ -24,14 +24,16 @@ export const onRequestGet = async ({
     const rows =
       user.role === 'ADMIN'
         ? await sql`
-            SELECT r.*, u."email" AS "clientEmail", u."name" AS "clientName"
+            SELECT r.*, u."email" AS "clientEmail", u."name" AS "clientName",
+                   EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown"
             FROM "Release" r
             JOIN "User" u ON u."id" = r."ownerId"
             WHERE r."id" = ${params.id}
             LIMIT 1
           `
         : await sql`
-            SELECT r.*
+            SELECT r.*,
+                   EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown"
             FROM "Release" r
             WHERE r."id" = ${params.id}
               AND r."ownerId" = ${user.id}
@@ -109,8 +111,13 @@ export const onRequestGet = async ({
       WHERE pa."B" = ${params.id}
       ORDER BY a."name"
     `;
+    const takedownRows = await sql`
+      SELECT "id", "status", "adminNote", "reason", "createdAt", "updatedAt"
+      FROM "TakedownRequest" WHERE "releaseId" = ${params.id}
+      ORDER BY "createdAt" DESC LIMIT 1
+    `;
 
-    return json({ release: rows[0], tracks, assets, primaryArtists });
+    return json({ release: rows[0], tracks, assets, primaryArtists, takedown: takedownRows[0] || null });
   } catch (error) {
     console.error('Release GET failed:', error);
     return json({ error: 'Could not load release.' }, 500);

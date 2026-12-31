@@ -55,16 +55,16 @@ export default function Artists() {
     setMsg('');
     try {
       const profileRequestServices = [
-        ...(requestSpotify && !spotify.trim() ? ['SPOTIFY'] : []),
-        ...(requestApple && !apple.trim() ? ['APPLE_MUSIC'] : []),
+        ...(requestSpotify ? ['SPOTIFY'] : []),
+        ...(requestApple ? ['APPLE_MUSIC'] : []),
       ];
       const r = await fetch('/api/artists', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
-          spotifyUrl: spotify.trim(),
-          appleMusicUrl: apple.trim(),
+          spotifyUrl: requestSpotify ? '' : spotify.trim(),
+          appleMusicUrl: requestApple ? '' : apple.trim(),
           profileRequest: profileRequestServices.length > 0,
           profileRequestServices,
         }),
@@ -158,46 +158,28 @@ export default function Artists() {
             className={inputClass}
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              value={spotify}
-              onChange={(e) => setSpotify(e.target.value)}
-              placeholder="Spotify artist URL (optional)"
-              className={inputClass}
-            />
-            <input
-              value={apple}
-              onChange={(e) => setApple(e.target.value)}
-              placeholder="Apple Music artist URL (optional)"
-              className={inputClass}
-            />
+            {!requestSpotify && (
+              <label className="block text-xs text-zinc-400">Spotify artist profile link (optional)
+                <input value={spotify} onChange={(e) => setSpotify(e.target.value)} placeholder="https://open.spotify.com/artist/..." className={`${inputClass} mt-1.5`} />
+              </label>
+            )}
+            {!requestApple && (
+              <label className="block text-xs text-zinc-400">Apple Music artist profile link (optional)
+                <input value={apple} onChange={(e) => setApple(e.target.value)} placeholder="https://music.apple.com/artist/..." className={`${inputClass} mt-1.5`} />
+              </label>
+            )}
           </div>
-          {(!spotify.trim() || !apple.trim()) && (
-            <div className="space-y-2 rounded-xl border border-white/10 bg-black/20 p-3.5 text-sm">
-              <p className="text-xs text-zinc-400">
-                Missing a streaming profile link? Request a new profile separately:
-              </p>
-              {!spotify.trim() && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={requestSpotify}
-                    onChange={(e) => setRequestSpotify(e.target.checked)}
-                  />
-                  Request a new Spotify artist profile
-                </label>
-              )}
-              {!apple.trim() && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={requestApple}
-                    onChange={(e) => setRequestApple(e.target.checked)}
-                  />
-                  Request a new Apple Music artist profile
-                </label>
-              )}
-            </div>
-          )}
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/20 p-3.5 text-sm">
+            <p className="text-xs text-zinc-400">Request a new artist profile when you do not yet have a platform link:</p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={requestSpotify} onChange={(e) => { setRequestSpotify(e.target.checked); if (e.target.checked) setSpotify(''); }} />
+              Request a new Spotify artist profile
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={requestApple} onChange={(e) => { setRequestApple(e.target.checked); if (e.target.checked) setApple(''); }} />
+              Request a new Apple Music artist profile
+            </label>
+          </div>
           <button
             disabled={busy}
             className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black disabled:opacity-50"

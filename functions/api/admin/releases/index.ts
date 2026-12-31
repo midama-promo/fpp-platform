@@ -25,6 +25,7 @@ export const onRequestGet = async ({
         r."genre",
         r."type",
         r."status",
+        EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown",
         r."releaseDate",
         r."createdAt",
         r."updatedAt",
@@ -32,13 +33,19 @@ export const onRequestGet = async ({
         r."rejectionReason",
         r."presaveUrl",
         r."smartlinkUrl",
+        cover."id" AS "coverAssetId",
         u."email" AS "clientEmail",
         u."name" AS "clientName",
         COUNT(t."id")::int AS "trackCount"
       FROM "Release" r
       JOIN "User" u ON u."id" = r."ownerId"
       LEFT JOIN "Track" t ON t."releaseId" = r."id"
-      GROUP BY r."id", u."email", u."name"
+      LEFT JOIN LATERAL (
+        SELECT a."id" FROM "Asset" a
+        WHERE a."releaseId" = r."id" AND a."kind" = 'COVER_ART'
+        ORDER BY a."createdAt" DESC LIMIT 1
+      ) cover ON TRUE
+      GROUP BY r."id", u."email", u."name", cover."id"
       ORDER BY r."updatedAt" DESC
     `;
 

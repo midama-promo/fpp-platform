@@ -1,3 +1,69 @@
-import {currentUser,db,json,type Env} from '../../_lib/auth';
-export const onRequestGet=async({request,env}:{request:Request;env:Env})=>{try{const u=await currentUser(request,env);if(!u)return json({error:'Please sign in.'},401);const sql=db(env);const requests=await sql`SELECT t."id",t."releaseId",r."title" AS "releaseTitle",t."reason",t."status",t."adminNote",t."createdAt" FROM "TakedownRequest" t JOIN "Release" r ON r."id"=t."releaseId" WHERE t."userId"=${u.id} ORDER BY t."createdAt" DESC`;return json({requests})}catch(e){console.error(e);return json({error:'Could not load takedown requests.'},500)}};
-export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{try{const u=await currentUser(request,env);if(!u)return json({error:'Please sign in.'},401);const b=await request.json() as any;const releaseId=String(b.releaseId||'');const reason=String(b.reason||'').trim();if(!releaseId||reason.length<10||reason.length>4000)return json({error:'Select a release and provide a reason of at least 10 characters.'},400);const sql=db(env);const own=await sql`SELECT "id" FROM "Release" WHERE "id"=${releaseId} AND "ownerId"=${u.id} LIMIT 1`;if(!own.length)return json({error:'Release not found.'},404);const id=crypto.randomUUID();await sql`INSERT INTO "TakedownRequest" ("id","userId","releaseId","reason","status","createdAt","updatedAt") VALUES (${id},${u.id},${releaseId},${reason},'SUBMITTED',NOW(),NOW())`;return json({ok:true,id},201)}catch(e){console.error(e);return json({error:'Could not submit takedown request.'},500)}};
+import { currentUser, db, json, type Env } from '../../_lib/auth';
+
+export const onRequestGet = async ({ request, env }: { request: Request; env: Env }) => {
+  try {
+    const user = await currentUser(request, env);
+    if (!user) return json({ error: 'Please sign in.' }, 401);
+    const sql = db(env);
+    const requests = await sql`
+      SELECT t."id", t."releaseId", r."title" AS "releaseTitle",
+             r."status" AS "releaseStatus", t."reason", t."status",
+             t."adminNote", t."createdAt", t."updatedAt"
+      FROM "TakedownRequest" t
+      JOIN "Release" r ON r."id" = t."releaseId"
+      WHERE t."userId" = ${user.id}
+      ORDER BY t."createdAt" DESC
+    `;
+    return json({ requests });
+  } catch (error) {
+    console.error('Takedown list failed:', error);
+    return json({ error: 'Could not load takedown requests.' }, 500);
+  }
+};
+
+export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
+  try {
+    const user = await currentUser(request, env);
+    if (!user) return json({ error: 'Please sign in.' }, 401);
+    if (user.role !== 'CLIENT') return json({ error: 'Client access required.' }, 403);
+    const body = await request.json() as any;
+    const releaseId = String(body.releaseId || '');
+    const reason = String(body.reason || '').trim();
+    if (!releaseId || reason.length < 10 || reason.length > 4000) {
+      return json({ error: 'Select a release and provide a reason of at least 10 characters.' }, 400);
+    }
+
+    const sql = db(env);
+    const id = crypto.randomUUID();
+    // One conditional statement prevents a second request racing the first and
+    // changes the release's actual operational status at request creation.
+    const inserted = await sql`
+      WITH eligible_release AS (
+        UPDATE "Release" r
+        SET "status" = 'TAKEDOWN_REQUESTED'::"ReleaseStatus", "updatedAt" = NOW()
+        WHERE r."id" = ${releaseId}
+          AND r."ownerId" = ${user.id}
+          AND r."status" = 'LIVE'
+          AND NOT EXISTS (
+            SELECT 1 FROM "TakedownRequest" t
+            WHERE t."releaseId" = r."id"
+              AND t."status" IN ('SUBMITTED', 'IN_PROCESS')
+          )
+        RETURNING r."id"
+      )
+      INSERT INTO "TakedownRequest" ("id", "userId", "releaseId", "reason", "status", "createdAt", "updatedAt")
+      SELECT ${id}, ${user.id}, "id", ${reason}, 'SUBMITTED', NOW(), NOW()
+      FROM eligible_release
+      RETURNING "id"
+    `;
+    if (!inserted.length) {
+      const existing = await sql`SELECT "id", "status" FROM "Release" WHERE "id"=${releaseId} AND "ownerId"=${user.id} LIMIT 1`;
+      if (!existing.length) return json({ error: 'Release not found.' }, 404);
+      return json({ error: 'Only a Live release without an active takedown request can be submitted.' }, 409);
+    }
+    return json({ ok: true, id, status: 'TAKEDOWN_REQUESTED' }, 201);
+  } catch (error) {
+    console.error('Takedown request failed:', error);
+    return json({ error: 'Could not submit takedown request.' }, 500);
+  }
+};

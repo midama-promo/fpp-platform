@@ -8,6 +8,10 @@ import Loading from '../../../components/Loading';
 type RequestData = { oac: any[]; takedowns: any[]; withdrawals: any[] };
 type ModalState = { id: string; status: string; label: string } | null;
 
+function payoutFields(value: string) {
+  try { const data = JSON.parse(value || '{}'); return [['Account holder', data.accountName], ['Bank', data.bankName], ['Account number', data.accountNumber], ['Branch code', data.branchCode], ['Country', data.country]].filter((item) => String(item[1] || '').trim()); } catch { return [['Payout details', value || 'Not available']]; }
+}
+
 export default function Requests() {
   const [data, setData] = useState<RequestData>({ oac: [], takedowns: [], withdrawals: [] });
   const [message, setMessage] = useState('');
@@ -145,7 +149,7 @@ export default function Requests() {
                     : (item.status || 'REQUESTED') === 'IN_PROCESS'
                       ? 'PROCESSING'
                       : (item.status || 'REQUESTED') === 'COMPLETED'
-                        ? 'APPROVED'
+                        ? (kind === 'Takedown' ? 'COMPLETED' : 'APPROVED')
                         : item.status || 'REQUESTED'}
                 </span>
               </div>
@@ -156,6 +160,7 @@ export default function Requests() {
                     ? `${item.releaseTitle}: ${item.reason}`
                     : `${item.currency} ${item.amount} · ${item.payoutName} · ${item.payoutMethod}`}
               </p>
+              {kind === 'Takedown' && <p className="mt-2 text-xs text-amber-200">Release status: {String(item.releaseStatus || '').replaceAll('_', ' ')}</p>}
               {kind === 'OAC' && (
                 <p className="mt-1 text-xs text-zinc-500">
                   Main channel subscribers: {item.followerCount} · Topic channels:{' '}
@@ -166,7 +171,7 @@ export default function Requests() {
                 <div className="mt-3 rounded-xl border border-white/10 bg-black/25 p-4 text-sm">
                   <p className="font-semibold">Payout details (decrypted for admin only)</p>
                   <p className="mt-1 whitespace-pre-wrap break-all font-mono text-xs text-zinc-300">
-                    {item.payoutDetails || 'Not available'}
+                    {payoutFields(item.payoutDetails).map(([label, value]) => `${label}: ${value}`).join('\n')}
                   </p>
                   <p className="mt-2 text-xs text-zinc-500">
                     Payment proof: {item.proofAssetKey ? 'Uploaded' : 'Not uploaded'}
@@ -202,8 +207,10 @@ export default function Requests() {
               )}
               <div className="mt-4 flex flex-wrap gap-2">
                 {(kind === 'Withdrawal'
-                  ? ['PROCESSING', 'COMPLETED', 'REJECTED']
-                  : ['IN_PROCESS', 'COMPLETED', 'REJECTED']
+                  ? (item.status === 'PENDING' ? ['PROCESSING', 'REJECTED'] : item.status === 'PROCESSING' ? ['COMPLETED', 'REJECTED'] : [])
+                  : kind === 'Takedown'
+                    ? (item.status === 'SUBMITTED' ? ['IN_PROCESS', 'REJECTED'] : item.status === 'IN_PROCESS' ? ['COMPLETED'] : [])
+                    : (item.status === 'SUBMITTED' ? ['IN_PROCESS', 'REJECTED'] : item.status === 'IN_PROCESS' ? ['COMPLETED', 'REJECTED'] : [])
                 ).map((status) => (
                   <button
                     key={status}

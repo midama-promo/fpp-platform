@@ -14,7 +14,8 @@
     "build:pages": "next build",
     "typecheck:app": "tsc --noEmit",
     "typecheck:functions": "tsc --noEmit -p functions/tsconfig.json",
-    "typecheck": "npm run typecheck:app && npm run typecheck:functions"
+    "typecheck": "npm run typecheck:app && npm run typecheck:functions",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1198.0",
@@ -45,5 +46,9 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "workerd@1.20261217.1": true
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "npm": ">=10"
   }
 }

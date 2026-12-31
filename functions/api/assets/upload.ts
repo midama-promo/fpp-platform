@@ -90,11 +90,14 @@ export const onRequestPost = async ({
 
     const sql = db(env);
 
+    // Client uploads are permitted only for their own Draft releases.
+    // Admin access remains available for authorised administrative workflows.
     const releases = await sql`
-      SELECT "id"
+      SELECT "id", "status"
       FROM "Release"
       WHERE "id" = ${releaseId}
         AND ("ownerId" = ${user.id} OR ${user.role} = 'ADMIN')
+        AND (${user.role} = 'ADMIN' OR "status" = 'DRAFT')
       LIMIT 1
     `;
 

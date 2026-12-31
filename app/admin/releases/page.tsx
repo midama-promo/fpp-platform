@@ -13,6 +13,8 @@ const STATUS_FILTERS = [
   'PROCESSING',
   'DELIVERED',
   'LIVE',
+  'TAKEDOWN_REQUESTED',
+  'COMPLETED',
   'REJECTED',
   'DRAFT',
 ];
@@ -146,7 +148,11 @@ export default function AdminQueue() {
                 className="fpp-glass-card group block rounded-2xl p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                      {release.coverAssetId ? <img src={`/api/assets/download?assetId=${encodeURIComponent(release.coverAssetId)}&inline=1`} alt={`${release.title} cover artwork`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[10px] text-zinc-600">NO ART</div>}
+                    </div>
+                    <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs text-zinc-500">
                       <span>{release.type}</span>
                       <span aria-hidden="true">·</span>
@@ -165,6 +171,7 @@ export default function AdminQueue() {
                         ? ` · ${String(release.releaseDate).slice(0, 10)}`
                         : ''}
                     </p>
+                    </div>
                   </div>
                   <span
                     className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
@@ -177,7 +184,7 @@ export default function AdminQueue() {
                             : 'border-white/15 text-zinc-300'
                     }`}
                   >
-                    {nice(release.status)}
+                    {release.hasTakedown ? `Takedown ${nice(release.status)}` : nice(release.status)}
                   </span>
                 </div>
 

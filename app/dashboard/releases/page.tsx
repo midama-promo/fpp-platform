@@ -19,6 +19,8 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: 'PROCESSING', label: 'Processing' },
   { value: 'DELIVERED', label: 'Delivered' },
   { value: 'LIVE', label: 'Live' },
+  { value: 'TAKEDOWN_REQUESTED', label: 'Takedown requested' },
+  { value: 'COMPLETED', label: 'Takedown completed' },
   { value: 'REJECTED', label: 'Rejected' },
 ];
 
@@ -205,11 +207,12 @@ export default function ReleasesPage() {
                         r.status
                       )}`}
                     >
-                      {nice(r.status)}
+                      {r.hasTakedown ? `Takedown ${nice(r.status)}` : nice(r.status)}
                     </span>
                   </div>
 
-                  {showPipeline && (
+                  {r.hasTakedown && <p className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[.06] px-3 py-2 text-xs text-amber-100">This release is in the takedown lifecycle.</p>}
+                  {showPipeline && !r.hasTakedown && (
                     <div className="mt-5">
                       <div className="mb-1.5 flex justify-between text-[10px] text-zinc-500">
                         <span>Delivery stage</span>

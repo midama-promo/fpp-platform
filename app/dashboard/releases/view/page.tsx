@@ -394,8 +394,9 @@ export default function ReleaseView() {
   const activeStepIndex = r.status === 'SUBMITTED' ? 0 : pipeIndex;
 
   return (
-    <main className="min-h-screen p-6 lg:p-10">
-      <div className="mx-auto max-w-5xl">
+    <main className="relative isolate min-h-screen overflow-hidden p-6 lg:p-10">
+      {coverAsset && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden"><img src={assetUrl(coverAsset.id, true)} alt="" className="h-full w-full scale-110 object-cover opacity-35 blur-3xl" /><div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/90 to-black" /></div>}
+      <div className="relative z-10 mx-auto max-w-5xl">
         <Link
           href="/dashboard/releases"
           className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white"
@@ -429,7 +430,7 @@ export default function ReleaseView() {
                 <span>{r.type}</span>
                 <span>·</span>
                 <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {nice(r.status)}
+                  {r.hasTakedown ? `Takedown ${nice(r.status)}` : nice(r.status)}
                 </span>
               </div>
               <h1 className="mt-2 truncate text-3xl font-bold tracking-tight">{r.title}</h1>
@@ -451,7 +452,9 @@ export default function ReleaseView() {
             </div>
           </div>
 
-          {showPipeline && (
+          {r.hasTakedown && <p className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown status: {nice(r.status)}. Your release status has been updated to reflect this request.</p>}
+          {data.takedown?.status === 'REJECTED' && <div className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100"><p className="font-semibold">Takedown request rejected</p><p className="mt-1 whitespace-pre-wrap">{data.takedown.adminNote || 'The takedown request was rejected.'}</p></div>}
+          {showPipeline && !r.hasTakedown && (
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {PIPELINE.map((stage, i) => {
                 const done = i <= activeStepIndex;
@@ -574,8 +577,7 @@ export default function ReleaseView() {
               </span>
             </p>
             <p className="text-xs text-zinc-500">
-              Royalties are recorded manually by Mid-Ama Promo (no automated Wise payout
-              connected).
+              Earnings reflect the reported performance of this release.
             </p>
           </div>
 
@@ -1337,7 +1339,7 @@ export default function ReleaseView() {
                       <Download className="h-3.5 w-3.5" />
                       Download
                     </a>
-                    {r.status === 'DRAFT' && ['COVER_ART', 'AUDIO', 'INSTRUMENTAL'].includes(asset.kind) && (
+                    {r.status === 'DRAFT' && asset.kind === 'COVER_ART' && (
                       <button
                         type="button"
                         onClick={() => removeAsset(asset.id, nice(asset.kind).toLowerCase())}
@@ -1413,35 +1415,35 @@ export default function ReleaseView() {
                         {track.audioAssetId ? 'Main audio uploaded' : 'Main audio required'}
                       </span>
                     </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <label className="block text-xs text-zinc-300">
-                        {track.audioAssetId ? 'Replace main audio (MP3)' : 'Upload main audio (MP3)'}
-                        <input
-                          type="file"
-                          accept=".mp3,audio/mpeg"
-                          className="mt-2 block w-full"
-                          disabled={busy}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) uploadAsset(track.id, file, 'AUDIO');
-                            event.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
-                      <label className="block text-xs text-zinc-300">
-                        {track.instrumentalAssetId ? 'Replace instrumental (MP3)' : 'Optional instrumental (MP3)'}
-                        <input
-                          type="file"
-                          accept=".mp3,audio/mpeg"
-                          className="mt-2 block w-full"
-                          disabled={busy}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) uploadAsset(track.id, file, 'INSTRUMENTAL');
-                            event.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
+                    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                      <div className="rounded-xl border border-sky-300/25 bg-sky-300/[.06] p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-sky-100">Main audio · MP3</p>
+                            <p className="mt-1 text-[11px] text-zinc-400">Required primary track recording</p>
+                          </div>
+                          <span className="rounded-full border border-sky-300/25 px-2 py-1 text-[10px] font-semibold text-sky-200">MAIN FILE</span>
+                        </div>
+                        <p className="mt-3 truncate text-xs text-zinc-300">{(data.assets || []).find((a: any) => a.id === track.audioAssetId)?.fileName || 'No main MP3 uploaded'}</p>
+                        <label className="mt-3 block text-xs text-zinc-300">{track.audioAssetId ? 'Replace main MP3' : 'Choose main MP3'}
+                          <input type="file" accept=".mp3,audio/mpeg" className="mt-2 block w-full" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadAsset(track.id, file, 'AUDIO'); event.currentTarget.value = ''; }} />
+                        </label>
+                        {track.audioAssetId && <button type="button" onClick={() => removeAsset(track.audioAssetId, 'main audio')} disabled={busy} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Remove main audio</button>}
+                      </div>
+                      <div className="rounded-xl border border-violet-300/25 bg-violet-300/[.06] p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-violet-100">Instrumental · MP3</p>
+                            <p className="mt-1 text-[11px] text-zinc-400">Optional instrumental version</p>
+                          </div>
+                          <span className="rounded-full border border-violet-300/25 px-2 py-1 text-[10px] font-semibold text-violet-200">OPTIONAL FILE</span>
+                        </div>
+                        <p className="mt-3 truncate text-xs text-zinc-300">{(data.assets || []).find((a: any) => a.id === track.instrumentalAssetId)?.fileName || 'No instrumental uploaded'}</p>
+                        <label className="mt-3 block text-xs text-zinc-300">{track.instrumentalAssetId ? 'Replace instrumental MP3' : 'Choose instrumental MP3'}
+                          <input type="file" accept=".mp3,audio/mpeg" className="mt-2 block w-full" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadAsset(track.id, file, 'INSTRUMENTAL'); event.currentTarget.value = ''; }} />
+                        </label>
+                        {track.instrumentalAssetId && <button type="button" onClick={() => removeAsset(track.instrumentalAssetId, 'instrumental')} disabled={busy} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-400/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Remove instrumental</button>}
+                      </div>
                     </div>
                   </div>
                 ))}

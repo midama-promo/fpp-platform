@@ -26,6 +26,8 @@ enum ReleaseStatus {
   PROCESSING
   DELIVERED
   LIVE
+  TAKEDOWN_REQUESTED
+  COMPLETED
   REJECTED
 }
 enum RequestStatus {
@@ -77,6 +79,7 @@ model User {
   oacRequests  OacRequest[]
   takedowns    TakedownRequest[]
   auditLogs    AuditLog[] @relation("Actor")
+  streamReports StreamReport[] @relation("StreamReportAuthor")
 }
 
 model Session {
@@ -155,6 +158,7 @@ model Release {
   presaveUrl        String?
   royaltyCount      Decimal @default(0) @db.Decimal(14, 4)
   streamCount       BigInt  @default(0)
+  royaltyEligible   Boolean @default(false)
   rightsConfirmedAt DateTime?
   youtubeExclusiveRightsConfirmedAt DateTime?
   isLegacyCatalogue Boolean @default(false)
@@ -164,6 +168,7 @@ model Release {
   tracks            Track[]
   assets            Asset[]
   takedowns         TakedownRequest[]
+  streamReports     StreamReport[]
   @@index([ownerId, status])
 }
 
@@ -275,3 +280,21 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
 }
 
+
+
+model StreamReport {
+  id             String   @id @default(cuid())
+  releaseId      String
+  release        Release  @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  weekStart      DateTime @db.Date
+  weekEnd        DateTime @db.Date
+  spotifyStreams BigInt   @default(0)
+  youtubeStreams BigInt   @default(0)
+  reportedById   String
+  reportedBy     User     @relation("StreamReportAuthor", fields: [reportedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([releaseId, weekStart])
+  @@index([releaseId, weekStart])
+}

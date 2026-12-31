@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, AudioLines, Disc3, Wallet, LogOut, Users } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Disc3, Wallet, LogOut, Users, TrendingUp } from 'lucide-react';
 import Loading from '../../components/Loading';
 
 type User = { email: string; name: string | null; role: 'ADMIN' | 'CLIENT' };
@@ -69,6 +69,12 @@ export default function DashboardPage() {
       title: 'My releases',
       desc: 'Track reviews, corrections, pre-save links and delivery.',
       href: '/dashboard/releases',
+    },
+    {
+      icon: TrendingUp,
+      title: 'Streams Analytics',
+      desc: 'Review Spotify and YouTube performance across live releases.',
+      href: '/dashboard/analytics',
     },
     {
       icon: Wallet,

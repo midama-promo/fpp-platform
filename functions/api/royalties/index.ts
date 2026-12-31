@@ -45,10 +45,10 @@ export const onRequestGet = async ({
 
     const sql = db(env);
     const [earned, paid, items, releases] = await Promise.all([
-      sql`SELECT COALESCE(SUM("royaltyCount"), 0)::numeric AS total FROM "Release" WHERE "ownerId" = ${user.id} AND "status" = 'LIVE'`,
+      sql`SELECT COALESCE(SUM("royaltyCount"), 0)::numeric AS total FROM "Release" WHERE "ownerId" = ${user.id} AND "royaltyEligible" = TRUE`,
       sql`SELECT COALESCE(SUM("amount"), 0)::numeric AS total FROM "Withdrawal" WHERE "userId" = ${user.id} AND "status" IN ('PENDING', 'PROCESSING', 'COMPLETED')`,
       sql`SELECT "id", "amount", "currency", "payoutName", "payoutMethod", "status", "adminNote", "proofAssetKey", "createdAt", "updatedAt" FROM "Withdrawal" WHERE "userId" = ${user.id} ORDER BY "createdAt" DESC`,
-      sql`SELECT "id", "title", "primaryArtistName", "type", "royaltyCount", "streamCount", "releaseDate" FROM "Release" WHERE "ownerId" = ${user.id} AND "status" = 'LIVE' ORDER BY "updatedAt" DESC`,
+      sql`SELECT "id", "title", "primaryArtistName", "type", "status", "royaltyCount", "streamCount", "releaseDate" FROM "Release" WHERE "ownerId" = ${user.id} AND "royaltyEligible" = TRUE ORDER BY "updatedAt" DESC`,
     ]);
 
     const earnedScaled = toScaled(earned[0]?.total);
@@ -105,7 +105,7 @@ export const onRequestPost = async ({
       !String(bank.accountNumber || '').trim() ||
       !String(bank.branchCode || '').trim() ||
       !String(bank.country || '').trim() ||
-      Object.keys(bank).some((key) => /card|cvv|pin|security/i.test(key)) ||
+      Object.keys(bank).some((key) => !['accountName', 'bankName', 'accountNumber', 'branchCode', 'country'].includes(key)) ||
       payoutDetails.length > 2000
     ) {
       return json(
@@ -119,7 +119,7 @@ export const onRequestPost = async ({
 
     const sql = db(env);
     const [earned, paid] = await Promise.all([
-      sql`SELECT COALESCE(SUM("royaltyCount"), 0)::numeric AS total FROM "Release" WHERE "ownerId" = ${user.id} AND "status" = 'LIVE'`,
+      sql`SELECT COALESCE(SUM("royaltyCount"), 0)::numeric AS total FROM "Release" WHERE "ownerId" = ${user.id} AND "royaltyEligible" = TRUE`,
       sql`SELECT COALESCE(SUM("amount"), 0)::numeric AS total FROM "Withdrawal" WHERE "userId" = ${user.id} AND "status" IN ('PENDING', 'PROCESSING', 'COMPLETED')`,
     ]);
 

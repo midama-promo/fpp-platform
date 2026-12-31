@@ -2,37 +2,56 @@
 
 FPP is deployed as a static Next.js export (`out/`) with Cloudflare Pages Functions under `functions/api/`. The Pages Functions use Neon serverless SQL and private Cloudflare R2 storage; Resend sends OTP and account/release emails.
 
-## Existing project setup
+## Local setup
 
-Keep the existing `.env` file and Cloudflare Pages environment variables. This source archive intentionally does not contain secrets.
+Use Node.js **22.19.0 or newer in the Node.js 22 line** (the locked Cloudflare toolchain requires at least 22.19.0) and npm 10 or newer.
 
-From the project directory in Windows PowerShell:
-
-```powershell
-npm.cmd install
-npx.cmd prisma db push
-npm.cmd run build:pages
+```bash
+node --version
+npm ci
+npx prisma generate
+npm run typecheck
+npm run build:pages
 ```
 
-`prisma db push` is an additive schema sync for the new `Release.correctionFields`, `Release.streamCount`, rights-confirmation timestamps, and `Artist.profileRequestStatus` columns. Do not use `--force-reset` or `--accept-data-loss`.
+Copy `.env.example` to `.env` for local development and replace placeholders with credentials for a dedicated development/test environment only. Never put production credentials in source control or this file.
 
-## Preview deployment
+## Database migrations — review before applying
 
-After the local build completes successfully:
+The SQL files in `prisma/migrations/` are ordered, incremental SQL migrations for an existing FPP database. They are not a Prisma migration history created by `prisma migrate`; do not run `prisma migrate deploy` against this directory without first establishing a proper baseline and migration-history strategy.
 
-```powershell
-npx.cmd wrangler pages deploy out --project-name fpp-platform --branch fpp-testing
+For a new or existing **test database**, first take a database backup/snapshot and inspect the current schema. Apply only migrations that are not already present, in timestamp order, using a PostgreSQL client with `ON_ERROR_STOP` enabled. Example (run from the repository root; replace the URL with a test-only connection string):
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612290001_add_correction_fields/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612290002_add_stream_count/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612290003_artist_profile_request_status/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612290004_rights_confirmation_timestamps/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612290005_fpp_catalogue_live_profile/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612310001_add_takedown_status/migration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/202612310002_takedown_royalty_analytics/migration.sql
 ```
 
-Verify Preview before Production. When Preview is confirmed, Production can be deployed with:
+Do not blindly replay migrations: some changes are additive/idempotent, but the takedown/royalty migration updates existing release rows. Confirm the target database's current schema and migration state first. Run the migration sequence against a disposable test copy, inspect row counts and the resulting schema, then validate the application against that test database. **Do not use `prisma db push` on production** as a substitute for reviewed migrations. No production migration is authorised by this documentation.
 
-```powershell
-npx.cmd wrangler pages deploy out --project-name fpp-platform --branch main
+## Safe Cloudflare test deployment
+
+1. Create or select a separate Cloudflare Pages **test project**; do not point the test build at the production project.
+2. Configure test-only Pages variables/secrets for `DATABASE_URL`, `SESSION_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY`. Use a dedicated test Neon database and test R2 bucket/access key where possible.
+3. Apply the reviewed SQL migrations to the test database only, following the instructions above.
+4. Build locally and inspect the `out/` directory.
+5. Deploy only to the explicitly named test project and test branch:
+
+```bash
+npx wrangler pages deploy out --project-name YOUR-FPP-TEST-PROJECT --branch fpp-testing
 ```
+
+6. Verify sign-in, client/admin permissions, upload and removal, takedown lifecycle, weekly analytics corrections, withdrawals, and payout-detail access using test accounts and test data.
+7. Do not run a production deploy command from this guide. Production deployment and production database changes require separate explicit approval.
 
 ## Required Pages environment variables
 
-Keep the values already configured for Production and Preview:
+Configure the following names separately in the test project's environment settings (use placeholders in local examples; never commit credentials):
 - `DATABASE_URL`
 - `SESSION_SECRET`
 - `RESEND_API_KEY`
@@ -48,5 +67,5 @@ Do not paste secrets into chat or commit `.env`.
 
 - The application supports audio releases only: Single, EP and Album. Legacy VIDEO enum values remain in the database schema only for compatibility; there is no video submission interface or video upload route.
 - Blank UPC/EAN values are left for distributor assignment. The application does not fabricate unlicensed commercial barcodes.
-- Keep `SESSION_SECRET` stable because encrypted bank payout details depend on it for decryption.
-- The source update has been syntax/type checked, but it has not been verified with a full dependency-backed Next.js production build or live Neon/R2 end-to-end tests in this environment. Do not deploy to Production until the build and Preview workflow pass.
+- Keep the test `SESSION_SECRET` stable because encrypted bank payout details depend on it for decryption. Never reuse or expose production secrets in the test project.
+- A successful local build does not prove live Neon, Cloudflare R2, Resend or deployment behaviour. Record external-service checks separately from local automated tests.

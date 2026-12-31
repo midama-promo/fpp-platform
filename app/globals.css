@@ -167,13 +167,6 @@ html[data-theme="light"] .text-rose-300 {
 }
 
 
-html[data-theme="light"] .fpp-release-backdrop-image {
-  opacity: 0.08 !important;
-}
-html[data-theme="light"] .fpp-release-backdrop-overlay {
-  background: linear-gradient(180deg, rgba(237, 242, 247, 0.9), rgba(237, 242, 247, 0.96) 48%, #edf2f7) !important;
-}
-
 /* Core iOS 26-inspired translucent glass surfaces */
 .bg-\[\#111318\],
 .glass-panel,

@@ -326,7 +326,7 @@ export default function AdminReleaseView() {
 
   return (
     <main className="relative isolate min-h-screen overflow-hidden px-5 py-8 md:px-10">
-      {coverAsset && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden"><img src={`/api/admin/assets/download?assetId=${encodeURIComponent(coverAsset.id)}&inline=1`} alt="" className="h-full w-full scale-110 object-cover opacity-30 blur-3xl" /><div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/90 to-black" /></div>}
+      {coverAsset && <div aria-hidden="true" className="fpp-release-backdrop pointer-events-none absolute inset-0 z-0 overflow-hidden"><img src={`/api/admin/assets/download?assetId=${encodeURIComponent(coverAsset.id)}&inline=1`} alt="" className="fpp-release-backdrop-image h-full w-full scale-110 object-cover opacity-30 blur-3xl" /><div className="fpp-release-backdrop-overlay absolute inset-0 bg-gradient-to-b from-black/85 via-black/90 to-black" /></div>}
       <div className="relative z-10 mx-auto max-w-5xl animate-fade-up">
         <Link
           href="/admin/releases"

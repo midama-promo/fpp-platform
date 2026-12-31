@@ -126,11 +126,28 @@ html[data-theme="light"] .text-zinc-600 {
   color: #647287 !important;
 }
 html[data-theme="light"] .bg-white {
-  background-color: #132540 !important;
-  color: #f8fafc !important;
+  background-color: #ffffff !important;
+  color: #0f1724 !important;
 }
 html[data-theme="light"] .text-black {
-  color: #f8fafc !important;
+  color: #0f1724 !important;
+}
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="light"] textarea,
+html[data-theme="light"] select {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  color: #0f1724 !important;
+  border-color: rgba(15, 23, 36, 0.16) !important;
+}
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #718096 !important;
+  opacity: 1;
+}
+html[data-theme="light"] .fpp-glass-card,
+html[data-theme="light"] .glass-panel {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(15, 23, 36, 0.12) !important;
 }
 html[data-theme="light"] .bg-\[\#0d0f12\] {
   background-color: rgba(235, 240, 247, 0.82) !important;
@@ -147,6 +164,14 @@ html[data-theme="light"] .text-red-300,
 html[data-theme="light"] .text-red-400,
 html[data-theme="light"] .text-rose-300 {
   color: #9f1239 !important;
+}
+
+
+html[data-theme="light"] .fpp-release-backdrop-image {
+  opacity: 0.08 !important;
+}
+html[data-theme="light"] .fpp-release-backdrop-overlay {
+  background: linear-gradient(180deg, rgba(237, 242, 247, 0.9), rgba(237, 242, 247, 0.96) 48%, #edf2f7) !important;
 }
 
 /* Core iOS 26-inspired translucent glass surfaces */

@@ -1,4 +1,5 @@
 import { currentUser, db, json, type Env } from '../../_lib/auth';
+import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 const WORK_TYPES = new Set([
   'ORIGINAL',
@@ -308,5 +309,71 @@ export const onRequestPatch = async ({
   } catch (error) {
     console.error('Release PATCH failed:', error);
     return json({ error: 'Could not save release changes.' }, 500);
+  }
+};
+
+
+export const onRequestDelete = async ({ request, env, params }: { request: Request; env: Env; params: { id: string } }) => {
+  try {
+    const user = await currentUser(request, env);
+    if (!user) return json({ error: 'Please sign in.' }, 401);
+    if (user.role !== 'CLIENT') return json({ error: 'Only the owning client can delete a release.' }, 403);
+    const sql = db(env);
+    const existing = await sql`
+      SELECT r."id", r."status", r."royaltyEligible", r."royaltyCount",
+        EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown",
+        EXISTS (SELECT 1 FROM "StreamReport" sr WHERE sr."releaseId" = r."id") AS "hasStreamReports"
+      FROM "Release" r WHERE r."id" = ${params.id} AND r."ownerId" = ${user.id} LIMIT 1
+    `;
+    if (!existing.length) return json({ error: 'Release not found.' }, 404);
+    const release = existing[0];
+    if (!['DRAFT', 'SUBMITTED'].includes(String(release.status))) {
+      return json({ error: 'Only Draft or Submitted releases can be deleted.' }, 409);
+    }
+    if (release.royaltyEligible || Number(release.royaltyCount || 0) !== 0 || release.hasTakedown || release.hasStreamReports) {
+      return json({ error: 'This release has historical or financial records and is protected from deletion.' }, 409);
+    }
+    const assets = await sql`SELECT "objectKey" FROM "Asset" WHERE "releaseId" = ${params.id}`;
+    const deleted = await sql`
+      WITH removed_release AS (
+        DELETE FROM "Release" r
+        WHERE r."id" = ${params.id} AND r."ownerId" = ${user.id}
+          AND r."status" IN ('DRAFT', 'SUBMITTED')
+          AND r."royaltyEligible" = FALSE AND r."royaltyCount" = 0
+          AND NOT EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id")
+          AND NOT EXISTS (SELECT 1 FROM "StreamReport" sr WHERE sr."releaseId" = r."id")
+        RETURNING r."id", r."status"
+      ), audit AS (
+        INSERT INTO "AuditLog" ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
+        SELECT ${crypto.randomUUID()}, ${user.id}, 'RELEASE_DELETED', 'Release', r."id",
+          ${JSON.stringify({ assetCount: assets.length })}::jsonb || jsonb_build_object('previousStatus', r."status"), NOW()
+        FROM removed_release r
+        RETURNING "id"
+      )
+      SELECT r."id", r."status" FROM removed_release r CROSS JOIN audit
+    `;
+    if (!deleted.length) return json({ error: 'The release changed or is protected. Refresh and try again.' }, 409);
+    let storageCleanupComplete = true;
+    if (assets.length && env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
+      const client = new S3Client({ region: 'auto', endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
+      for (const asset of assets) {
+        try { await client.send(new DeleteObjectCommand({ Bucket: 'fpp-platform-files', Key: String(asset.objectKey) })); }
+        catch (error) {
+          storageCleanupComplete = false;
+          const detail = error instanceof Error ? error.message.slice(0, 1000) : 'Unknown R2 delete error';
+          await sql`INSERT INTO "StorageCleanup" ("id", "objectKey", "reason", "attempts", "lastError", "createdAt", "updatedAt") VALUES (${crypto.randomUUID()}, ${String(asset.objectKey)}, 'RELEASE_DELETED', 1, ${detail}, NOW(), NOW()) ON CONFLICT ("objectKey") DO UPDATE SET "attempts" = "StorageCleanup"."attempts" + 1, "lastError" = EXCLUDED."lastError", "updatedAt" = NOW()`;
+          console.error('Release asset cleanup queued for retry:', error);
+        }
+      }
+    } else if (assets.length) {
+      storageCleanupComplete = false;
+      for (const asset of assets) {
+        await sql`INSERT INTO "StorageCleanup" ("id", "objectKey", "reason", "attempts", "lastError", "createdAt", "updatedAt") VALUES (${crypto.randomUUID()}, ${String(asset.objectKey)}, 'RELEASE_DELETED', 0, 'R2 credentials unavailable during release deletion', NOW(), NOW()) ON CONFLICT ("objectKey") DO NOTHING`;
+      }
+    }
+    return json({ ok: true, storageCleanupComplete, message: storageCleanupComplete ? 'Release deleted.' : 'Release deleted from FPP; one or more stored files need cleanup.' });
+  } catch (error) {
+    console.error('Client release deletion failed:', error);
+    return json({ error: 'Could not delete release.' }, 500);
   }
 };

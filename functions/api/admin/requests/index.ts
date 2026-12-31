@@ -18,9 +18,8 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
     if (!user) return json({ error: 'Please sign in.' }, 401);
     if (user.role !== 'ADMIN') return json({ error: 'Administrator access required.' }, 403);
     const sql = db(env);
-    const [oac, takedowns, withdrawals] = await Promise.all([
+    const [oac, withdrawals] = await Promise.all([
       sql`SELECT o.*,u."email",u."name" FROM "OacRequest" o JOIN "User" u ON u."id"=o."userId" ORDER BY o."createdAt" DESC`,
-      sql`SELECT t.*,r."title" AS "releaseTitle",r."status" AS "releaseStatus",u."email",u."name" FROM "TakedownRequest" t JOIN "Release" r ON r."id"=t."releaseId" JOIN "User" u ON u."id"=t."userId" ORDER BY t."createdAt" DESC`,
       sql`SELECT w."id",w."userId",w."amount",w."currency",w."payoutName",w."payoutMethod",w."payoutDetailsEncrypted",w."status",w."adminNote",w."proofAssetKey",w."createdAt",u."email",u."name" FROM "Withdrawal" w JOIN "User" u ON u."id"=w."userId" ORDER BY w."createdAt" DESC`,
     ]);
     const s3 = new S3Client({ region: 'auto', endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
@@ -49,7 +48,7 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
         proofUrl: item.proofAssetKey ? await getSignedUrl(s3, new GetObjectCommand({ Bucket: 'fpp-platform-files', Key: String(item.proofAssetKey) }), { expiresIn: 900 }).catch(() => null) : null,
       };
     }));
-    return json({ oac, takedowns, withdrawals: safeWithdrawals });
+    return json({ oac, withdrawals: safeWithdrawals });
   } catch (error) {
     console.error(error);
     return json({ error: 'Could not load service requests.' }, 500);

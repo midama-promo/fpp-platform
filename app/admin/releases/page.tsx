@@ -14,7 +14,9 @@ const STATUS_FILTERS = [
   'DELIVERED',
   'LIVE',
   'TAKEDOWN_REQUESTED',
-  'COMPLETED',
+  'TAKEDOWN_PROCESSING',
+  'TAKEDOWN_COMPLETED',
+  'TAKEDOWN_REJECTED',
   'REJECTED',
   'DRAFT',
 ];
@@ -184,7 +186,7 @@ export default function AdminQueue() {
                             : 'border-white/15 text-zinc-300'
                     }`}
                   >
-                    {release.hasTakedown ? `Takedown ${nice(release.status)}` : nice(release.status)}
+                    {nice(release.status)}
                   </span>
                 </div>
 

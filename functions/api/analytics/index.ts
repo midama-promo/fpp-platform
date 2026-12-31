@@ -52,9 +52,10 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
       const latest = history[history.length - 1] || null;
       return {
         ...release,
-        spotifyStreams: history.reduce((sum, item) => sum + item.spotifyStreams, 0),
-        youtubeStreams: history.reduce((sum, item) => sum + item.youtubeStreams, 0),
-        totalStreams: history.reduce((sum, item) => sum + item.totalStreams, 0),
+        // null means no admin report has been recorded; never imply zero streams.
+        spotifyStreams: history.length ? history.reduce((sum, item) => sum + item.spotifyStreams, 0) : null,
+        youtubeStreams: history.length ? history.reduce((sum, item) => sum + item.youtubeStreams, 0) : null,
+        totalStreams: history.length ? history.reduce((sum, item) => sum + item.totalStreams, 0) : null,
         reportingPeriod: latest ? { start: latest.weekStart, end: latest.weekEnd } : null,
         lastUpdated: history.reduce((latestUpdate: any, item: any) => !latestUpdate || new Date(item.updatedAt).getTime() > new Date(latestUpdate).getTime() ? item.updatedAt : latestUpdate, null as any),
         latestWeek: latest,

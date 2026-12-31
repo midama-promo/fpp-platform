@@ -12,6 +12,7 @@ import {
   Trash2,
   UserPlus,
   X,
+  Trash2,
 } from 'lucide-react';
 import Loading from '../../../../components/Loading';
 
@@ -135,6 +136,35 @@ export default function ReleaseView() {
     } catch {
       showNote('Could not copy link automatically. Please copy it manually.', 'error');
     }
+  }
+
+  async function requestTakedown() {
+    if (!id || release?.status !== 'LIVE' || busy) return;
+    if (!window.confirm('Request a takedown for this Live release? Its status will change to Takedown Requested.')) return;
+    const reason = window.prompt('Please explain why you are requesting this takedown (at least 10 characters):');
+    if (reason === null) return;
+    if (reason.trim().length < 10) { showNote('Please provide a reason of at least 10 characters.', 'error'); return; }
+    setBusy(true);
+    try {
+      const response = await fetch('/api/takedowns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ releaseId: id, reason: reason.trim() }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not submit takedown request.');
+      await refreshRelease(id);
+      showNote('Takedown requested. You can follow its progress on this release.', 'ok');
+    } catch (error: any) { showNote(error.message || 'Could not submit takedown request.', 'error'); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteRelease() {
+    if (!id || busy || !['DRAFT', 'SUBMITTED'].includes(String(release?.status))) return;
+    if (!window.confirm(`Delete this ${String(release.status).toLowerCase()} release? Its tracks and uploaded assets will also be removed. This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/releases/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not delete release.');
+      window.location.assign('/dashboard/releases');
+    } catch (error: any) { showNote(error.message || 'Could not delete release.', 'error'); setBusy(false); }
   }
 
   async function save() {
@@ -430,7 +460,7 @@ export default function ReleaseView() {
                 <span>{r.type}</span>
                 <span>·</span>
                 <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {r.hasTakedown ? `Takedown ${nice(r.status)}` : nice(r.status)}
+                  {nice(r.status)}
                 </span>
               </div>
               <h1 className="mt-2 truncate text-3xl font-bold tracking-tight">{r.title}</h1>
@@ -452,9 +482,13 @@ export default function ReleaseView() {
             </div>
           </div>
 
-          {r.hasTakedown && <p className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown status: {nice(r.status)}. Your release status has been updated to reflect this request.</p>}
-          {data.takedown?.status === 'REJECTED' && <div className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100"><p className="font-semibold">Takedown request rejected</p><p className="mt-1 whitespace-pre-wrap">{data.takedown.adminNote || 'The takedown request was rejected.'}</p></div>}
-          {showPipeline && !r.hasTakedown && (
+          {String(r.status).startsWith('TAKEDOWN_') && <p className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown progress: {nice(r.status)}. Your release remains in your catalogue and its historical earnings are retained.</p>}
+          {r.status === 'TAKEDOWN_REJECTED' && <div className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100"><p className="font-semibold">Takedown request rejected</p><p className="mt-1 whitespace-pre-wrap">{data.takedown?.adminNote || 'The takedown request was rejected.'}</p></div>}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {r.status === 'LIVE' && <button type="button" onClick={requestTakedown} disabled={busy} className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-xs font-semibold text-amber-100 disabled:opacity-50">Request Takedown</button>}
+            {['DRAFT', 'SUBMITTED'].includes(String(r.status)) && <button type="button" onClick={deleteRelease} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-400/10 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5"/> Delete Release</button>}
+          </div>
+          {showPipeline && !String(r.status).startsWith('TAKEDOWN_') && (
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {PIPELINE.map((stage, i) => {
                 const done = i <= activeStepIndex;

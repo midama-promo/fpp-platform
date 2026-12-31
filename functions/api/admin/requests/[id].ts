@@ -17,36 +17,8 @@ export const onRequestPatch = async ({ request, env, params }: { request: Reques
       await sql`UPDATE "OacRequest" SET "status"=${status},"adminNote"=${note},"updatedAt"=NOW() WHERE "id"=${params.id}`;
       return json({ ok: true });
     }
-    const takedown = await sql`
-      SELECT t."id", t."releaseId", t."status", r."status" AS "releaseStatus"
-      FROM "TakedownRequest" t
-      JOIN "Release" r ON r."id" = t."releaseId"
-      WHERE t."id" = ${params.id}
-      LIMIT 1
-    `;
-    if (takedown.length) {
-      const previous = String(takedown[0].status);
-      const allowed = (previous === 'SUBMITTED' && ['IN_PROCESS', 'REJECTED'].includes(status)) ||
-        (previous === 'IN_PROCESS' && status === 'COMPLETED');
-      if (!allowed) return json({ error: 'Invalid takedown transition. Requests must move from requested to processing, then completed; rejection is only available while requested.' }, 409);
-      if (status === 'REJECTED' && !note) return json({ error: 'A rejection reason is required.' }, 400);
-      const nextReleaseStatus = status === 'IN_PROCESS' ? 'PROCESSING' : status === 'COMPLETED' ? 'COMPLETED' : 'REJECTED';
-      const changed = await sql`
-        WITH changed_request AS (
-          UPDATE "TakedownRequest"
-          SET "status" = ${status}::"RequestStatus", "adminNote" = ${note}, "updatedAt" = NOW()
-          WHERE "id" = ${params.id} AND "status" = ${previous}::"RequestStatus"
-          RETURNING "releaseId"
-        )
-        UPDATE "Release" r
-        SET "status" = ${nextReleaseStatus}::"ReleaseStatus", "updatedAt" = NOW()
-        FROM changed_request c
-        WHERE r."id" = c."releaseId"
-        RETURNING r."id", r."status"
-      `;
-      if (!changed.length) return json({ error: 'The takedown request changed. Refresh and try again.' }, 409);
-      return json({ ok: true, status, releaseStatus: nextReleaseStatus });
-    }
+    const takedown = await sql`SELECT "id" FROM "TakedownRequest" WHERE "id"=${params.id} LIMIT 1`;
+    if (takedown.length) return json({ error: 'Takedown statuses are managed from the release-processing interface.' }, 409);
     const withdrawal = await sql`SELECT "id","proofAssetKey" FROM "Withdrawal" WHERE "id"=${params.id} LIMIT 1`;
     if (withdrawal.length) {
       if (!['PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED'].includes(status)) return json({ error: 'Invalid withdrawal status.' }, 400);

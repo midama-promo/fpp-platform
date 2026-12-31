@@ -14,13 +14,20 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
     const sql = db(env);
     const releases = await sql`
       SELECT r."id", r."title", r."primaryArtistName", r."status", u."name" AS "clientName", u."email" AS "clientEmail",
-             cover."id" AS "coverAssetId"
+             cover."id" AS "coverAssetId", latest."spotifyStreams" AS "latestSpotifyStreams",
+             latest."youtubeStreams" AS "latestYoutubeStreams", latest."weekStart" AS "latestWeekStart",
+             latest."weekEnd" AS "latestWeekEnd", latest."updatedAt" AS "latestUpdatedAt"
       FROM "Release" r
       JOIN "User" u ON u."id" = r."ownerId"
       LEFT JOIN LATERAL (
         SELECT a."id" FROM "Asset" a WHERE a."releaseId" = r."id" AND a."kind" = 'COVER_ART'
         ORDER BY a."createdAt" DESC LIMIT 1
       ) cover ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT sr."spotifyStreams", sr."youtubeStreams", sr."weekStart", sr."weekEnd", sr."updatedAt"
+        FROM "StreamReport" sr WHERE sr."releaseId" = r."id"
+        ORDER BY sr."weekStart" DESC LIMIT 1
+      ) latest ON TRUE
       WHERE r."status" = 'LIVE'
       ORDER BY r."updatedAt" DESC
     `;
@@ -29,9 +36,20 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
              r."title" AS "releaseTitle", u."email" AS "clientEmail"
       FROM "StreamReport" sr JOIN "Release" r ON r."id" = sr."releaseId"
       JOIN "User" u ON u."id" = r."ownerId"
+      WHERE r."status" = 'LIVE'
       ORDER BY sr."weekStart" DESC, sr."updatedAt" DESC
     `;
-    return json({ releases, recent: recent.map((item: any) => ({ ...item, weekStart: dateOnly(item.weekStart), weekEnd: dateOnly(item.weekEnd), spotifyStreams: Number(item.spotifyStreams || 0), youtubeStreams: Number(item.youtubeStreams || 0) })) });
+    return json({
+      releases: releases.map((item: any) => ({ ...item,
+        latestSpotifyStreams: item.latestSpotifyStreams == null ? null : Number(item.latestSpotifyStreams),
+        latestYoutubeStreams: item.latestYoutubeStreams == null ? null : Number(item.latestYoutubeStreams),
+        latestWeekStart: item.latestWeekStart ? dateOnly(item.latestWeekStart) : null,
+        latestWeekEnd: item.latestWeekEnd ? dateOnly(item.latestWeekEnd) : null,
+        latestUpdatedAt: item.latestUpdatedAt || null,
+        latestTotalStreams: item.latestSpotifyStreams == null ? null : Number(item.latestSpotifyStreams) + Number(item.latestYoutubeStreams || 0),
+      })),
+      recent: recent.map((item: any) => ({ ...item, weekStart: dateOnly(item.weekStart), weekEnd: dateOnly(item.weekEnd), spotifyStreams: Number(item.spotifyStreams || 0), youtubeStreams: Number(item.youtubeStreams || 0) }))
+    });
   } catch (error) {
     console.error('Admin streams analytics failed:', error);
     return json({ error: 'Could not load analytics reporting.' }, 500);
@@ -68,10 +86,14 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     // editor attribution and updatedAt.
     const id = crypto.randomUUID();
     const saved = await sql`
+      WITH eligible_release AS (
+        SELECT r."id" FROM "Release" r
+        WHERE r."id" = ${releaseId} AND r."status" = 'LIVE'
+        FOR UPDATE
+      )
       INSERT INTO "StreamReport" ("id", "releaseId", "weekStart", "weekEnd", "spotifyStreams", "youtubeStreams", "reportedById", "createdAt", "updatedAt")
       SELECT ${id}, r."id", ${weekStart}::date, ${weekEnd}::date, ${spotifyStreams}, ${youtubeStreams}, ${user.id}, NOW(), NOW()
-      FROM "Release" r
-      WHERE r."id" = ${releaseId} AND r."status" = 'LIVE'
+      FROM eligible_release r
       ON CONFLICT ("releaseId", "weekStart") DO UPDATE SET
         "weekEnd" = EXCLUDED."weekEnd",
         "spotifyStreams" = EXCLUDED."spotifyStreams",

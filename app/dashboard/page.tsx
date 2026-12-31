@@ -100,12 +100,6 @@ export default function DashboardPage() {
       desc: 'Request an Official Artist Channel.',
       href: '/dashboard/oac',
     },
-    {
-      icon: Disc3,
-      title: 'Takedown requests',
-      desc: 'Request removal of a distributed release.',
-      href: '/dashboard/takedowns',
-    },
   ];
 
   return (

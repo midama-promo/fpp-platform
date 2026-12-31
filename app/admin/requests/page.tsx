@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import Loading from '../../../components/Loading';
 
-type RequestData = { oac: any[]; takedowns: any[]; withdrawals: any[] };
+type RequestData = { oac: any[]; withdrawals: any[] };
 type ModalState = { id: string; status: string; label: string } | null;
 
 function payoutFields(value: string) {
@@ -13,7 +13,7 @@ function payoutFields(value: string) {
 }
 
 export default function Requests() {
-  const [data, setData] = useState<RequestData>({ oac: [], takedowns: [], withdrawals: [] });
+  const [data, setData] = useState<RequestData>({ oac: [], withdrawals: [] });
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export default function Requests() {
     }
   }
 
-  function renderSection(title: string, items: any[], kind: 'OAC' | 'Takedown' | 'Withdrawal') {
+  function renderSection(title: string, items: any[], kind: 'OAC' | 'Withdrawal') {
     return (
       <section className="mt-8">
         <h2 className="text-xl font-semibold">
@@ -149,18 +149,15 @@ export default function Requests() {
                     : (item.status || 'REQUESTED') === 'IN_PROCESS'
                       ? 'PROCESSING'
                       : (item.status || 'REQUESTED') === 'COMPLETED'
-                        ? (kind === 'Takedown' ? 'COMPLETED' : 'APPROVED')
+                        ? ('APPROVED')
                         : item.status || 'REQUESTED'}
                 </span>
               </div>
               <p className="mt-2 break-all text-sm text-zinc-400">
                 {kind === 'OAC'
                   ? item.mainChannelUrl
-                  : kind === 'Takedown'
-                    ? `${item.releaseTitle}: ${item.reason}`
-                    : `${item.currency} ${item.amount} · ${item.payoutName} · ${item.payoutMethod}`}
+                  : `${item.currency} ${item.amount} · ${item.payoutName} · ${item.payoutMethod}`}
               </p>
-              {kind === 'Takedown' && <p className="mt-2 text-xs text-amber-200">Release status: {String(item.releaseStatus || '').replaceAll('_', ' ')}</p>}
               {kind === 'OAC' && (
                 <p className="mt-1 text-xs text-zinc-500">
                   Main channel subscribers: {item.followerCount} · Topic channels:{' '}
@@ -208,9 +205,7 @@ export default function Requests() {
               <div className="mt-4 flex flex-wrap gap-2">
                 {(kind === 'Withdrawal'
                   ? (item.status === 'PENDING' ? ['PROCESSING', 'REJECTED'] : item.status === 'PROCESSING' ? ['COMPLETED', 'REJECTED'] : [])
-                  : kind === 'Takedown'
-                    ? (item.status === 'SUBMITTED' ? ['IN_PROCESS', 'REJECTED'] : item.status === 'IN_PROCESS' ? ['COMPLETED'] : [])
-                    : (item.status === 'SUBMITTED' ? ['IN_PROCESS', 'REJECTED'] : item.status === 'IN_PROCESS' ? ['COMPLETED', 'REJECTED'] : [])
+                  : (item.status === 'SUBMITTED' ? ['IN_PROCESS', 'REJECTED'] : item.status === 'IN_PROCESS' ? ['COMPLETED', 'REJECTED'] : [])
                 ).map((status) => (
                   <button
                     key={status}
@@ -248,7 +243,7 @@ export default function Requests() {
           Service requests & payouts
         </h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Process OAC requests, takedowns and manual bank transfer withdrawals. No automated Wise integration is connected.
+          Process OAC requests and manual bank transfer withdrawals. Release takedowns are managed in release processing. No automated Wise integration is connected.
         </p>
         {message && (
           <p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-300">
@@ -260,7 +255,6 @@ export default function Requests() {
         ) : (
           <>
             {renderSection('OAC requests', data.oac || [], 'OAC')}
-            {renderSection('Takedown requests', data.takedowns || [], 'Takedown')}
             {renderSection('Withdrawal requests', data.withdrawals || [], 'Withdrawal')}
           </>
         )}

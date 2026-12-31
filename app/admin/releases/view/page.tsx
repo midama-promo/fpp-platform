@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Download, ExternalLink, Upload, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Upload } from 'lucide-react';
 import Loading from '../../../../components/Loading';
 import { genres, languages } from '../../../../lib/metadata';
 
@@ -13,7 +13,9 @@ const STATUSES = [
   'DELIVERED',
   'LIVE',
   'TAKEDOWN_REQUESTED',
-  'COMPLETED',
+  'TAKEDOWN_PROCESSING',
+  'TAKEDOWN_COMPLETED',
+  'TAKEDOWN_REJECTED',
   'REJECTED',
 ];
 
@@ -230,22 +232,6 @@ export default function AdminReleaseView() {
     }
   }
 
-  async function deleteRelease() {
-    if (!id || loading || data?.release?.status !== 'SUBMITTED') return;
-    if (!window.confirm('Delete this submitted release? This removes its track and asset records and cannot be undone.')) return;
-    setLoading(true);
-    setNote('');
-    try {
-      const response = await fetch(`/api/admin/releases/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not delete release.');
-      window.location.assign('/admin/releases');
-    } catch (error) {
-      setNoteTone('error');
-      setNote(error instanceof Error ? error.message : 'Could not delete release.');
-      setLoading(false);
-    }
-  }
 
   async function saveChanges() {
     if (!id || loading) return;
@@ -254,9 +240,9 @@ export default function AdminReleaseView() {
       setNote('Release title is required.');
       return;
     }
-    if (['CORRECTIONS_REQUIRED', 'REJECTED'].includes(status) && !reason.trim()) {
+    if (['CORRECTIONS_REQUIRED', 'REJECTED', 'TAKEDOWN_REJECTED'].includes(status) && !reason.trim()) {
       setNoteTone('error');
-      setNote('Please provide an explanation for the client.');
+      setNote('Please provide an explanation for the client or the takedown rejection.');
       return;
     }
 
@@ -382,8 +368,8 @@ export default function AdminReleaseView() {
               Catalogue No: {release.catalogueNumber || 'Not assigned'} · Current status:{' '}
               {String(release.status || '').replaceAll('_', ' ')}
             </p>
-            {release.status === 'SUBMITTED' && <button type="button" onClick={deleteRelease} disabled={loading} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-400/10 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-400/20 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Delete submitted release</button>}
-            {release.hasTakedown && <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown lifecycle is managed from Service Requests. Current release status: {String(release.status).replaceAll('_', ' ')}.</p>}
+            {String(release.status).startsWith('TAKEDOWN_') && <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[.07] p-3 text-sm text-amber-100">Takedown lifecycle is managed here through the release status. Historical royalty eligibility is preserved.</p>}
+            {data.takedown?.reason && <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3 text-sm"><p className="font-semibold text-zinc-200">Client takedown request</p><p className="mt-1 whitespace-pre-wrap text-zinc-400">{data.takedown.reason}</p>{data.takedown.adminNote && <p className="mt-2 whitespace-pre-wrap text-amber-200">Admin note: {data.takedown.adminNote}</p>}</div>}
           </div>
         </section>
 
@@ -914,7 +900,7 @@ export default function AdminReleaseView() {
               className={fieldClass}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              disabled={Boolean(release.hasTakedown)}
+              
             >
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
@@ -937,7 +923,7 @@ export default function AdminReleaseView() {
           <button
             type="button"
             onClick={saveChanges}
-            disabled={loading || Boolean(release.hasTakedown)}
+            disabled={loading}
             className="mt-5 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-black disabled:opacity-50"
           >
             {loading ? 'Saving changes…' : 'Save release & review decision'}

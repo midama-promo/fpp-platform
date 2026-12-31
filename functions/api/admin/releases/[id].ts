@@ -1,5 +1,4 @@
 import { currentUser, db, json, type Env } from '../../../_lib/auth';
-import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { isValidHttpsUrl } from '../../../_lib/r2';
 
 const STATUSES = [
@@ -8,6 +7,10 @@ const STATUSES = [
   'PROCESSING',
   'DELIVERED',
   'LIVE',
+  'TAKEDOWN_REQUESTED',
+  'TAKEDOWN_PROCESSING',
+  'TAKEDOWN_COMPLETED',
+  'TAKEDOWN_REJECTED',
   'REJECTED',
 ] as const;
 
@@ -29,21 +32,14 @@ const ALLOWED_TRANSITIONS: Record<string, Set<string>> = {
   DRAFT: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'REJECTED']),
   SUBMITTED: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'REJECTED']),
   IN_REVIEW: new Set(['IN_REVIEW', 'CORRECTIONS_REQUIRED', 'PROCESSING', 'REJECTED']),
-  CORRECTIONS_REQUIRED: new Set([
-    'CORRECTIONS_REQUIRED',
-    'IN_REVIEW',
-    'PROCESSING',
-    'REJECTED',
-  ]),
-  PROCESSING: new Set([
-    'PROCESSING',
-    'IN_REVIEW',
-    'CORRECTIONS_REQUIRED',
-    'DELIVERED',
-    'REJECTED',
-  ]),
+  CORRECTIONS_REQUIRED: new Set(['CORRECTIONS_REQUIRED', 'IN_REVIEW', 'PROCESSING', 'REJECTED']),
+  PROCESSING: new Set(['PROCESSING', 'IN_REVIEW', 'CORRECTIONS_REQUIRED', 'DELIVERED', 'REJECTED']),
   DELIVERED: new Set(['DELIVERED', 'PROCESSING', 'LIVE', 'REJECTED']),
-  LIVE: new Set(['LIVE', 'DELIVERED', 'REJECTED']),
+  LIVE: new Set(['LIVE', 'DELIVERED', 'REJECTED', 'TAKEDOWN_REQUESTED']),
+  TAKEDOWN_REQUESTED: new Set(['TAKEDOWN_REQUESTED', 'TAKEDOWN_PROCESSING', 'TAKEDOWN_REJECTED']),
+  TAKEDOWN_PROCESSING: new Set(['TAKEDOWN_PROCESSING', 'TAKEDOWN_COMPLETED', 'TAKEDOWN_REJECTED']),
+  TAKEDOWN_REJECTED: new Set(['TAKEDOWN_REJECTED', 'TAKEDOWN_REQUESTED']),
+  TAKEDOWN_COMPLETED: new Set(['TAKEDOWN_COMPLETED']),
   REJECTED: new Set(['REJECTED', 'IN_REVIEW']),
 };
 
@@ -101,9 +97,6 @@ export const onRequestPatch = async ({
 
     const old = existing[0];
     const previousStatus = String(old.status);
-    if (old.hasTakedown) {
-      return json({ error: 'This release has a takedown request. Manage its lifecycle from Service Requests.' }, 409);
-    }
     const allowedNext = ALLOWED_TRANSITIONS[previousStatus] ?? new Set(STATUSES);
     if (!allowedNext.has(status)) {
       return json(
@@ -147,13 +140,15 @@ export const onRequestPatch = async ({
       .trim()
       .slice(0, 5000);
 
-    if ((status === 'CORRECTIONS_REQUIRED' || status === 'REJECTED') && !reason) {
+    if ((status === 'CORRECTIONS_REQUIRED' || status === 'REJECTED' || status === 'TAKEDOWN_REJECTED') && !reason) {
       return json(
         {
           error:
             status === 'REJECTED'
               ? 'Please explain why this release is being rejected.'
-              : 'Explain what the client must correct.',
+              : status === 'TAKEDOWN_REJECTED'
+                ? 'Explain why the takedown request is being rejected.'
+                : 'Explain what the client must correct.',
         },
         400
       );
@@ -411,8 +406,21 @@ export const onRequestPatch = async ({
       WHERE "id" = ${params.id}
     `;
 
-    try {
+    if (status.startsWith('TAKEDOWN_')) {
+      const requestStatus = status === 'TAKEDOWN_REQUESTED' ? 'SUBMITTED'
+        : status === 'TAKEDOWN_PROCESSING' ? 'IN_PROCESS'
+        : status === 'TAKEDOWN_COMPLETED' ? 'COMPLETED' : 'REJECTED';
       await sql`
+        UPDATE "TakedownRequest"
+        SET "status" = ${requestStatus}::"RequestStatus",
+            "adminNote" = CASE WHEN ${status === 'TAKEDOWN_REJECTED'} THEN ${reason} ELSE "adminNote" END,
+            "updatedAt" = NOW()
+        WHERE "releaseId" = ${params.id}
+          AND "id" = (SELECT "id" FROM "TakedownRequest" WHERE "releaseId" = ${params.id} ORDER BY "createdAt" DESC LIMIT 1)
+      `;
+    }
+
+    await sql`
         INSERT INTO "AuditLog"
           ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
         VALUES (
@@ -429,9 +437,6 @@ export const onRequestPatch = async ({
           NOW()
         )
       `;
-    } catch (error) {
-      console.error('Could not write release audit log:', error);
-    }
 
     let emailSent = false;
     if (env.RESEND_API_KEY && env.EMAIL_FROM) {
@@ -443,8 +448,8 @@ export const onRequestPatch = async ({
               ? `Your release "${newTitle}" has been delivered to stores. Pre-save link: ${nextPresaveUrl || ''}`
               : status === 'CORRECTIONS_REQUIRED'
                 ? `Your release "${newTitle}" needs corrections:\n\n${reason}`
-                : status === 'REJECTED'
-                  ? `Your release "${newTitle}" was rejected.\n\nReason:\n${reason}`
+                : status === 'REJECTED' || status === 'TAKEDOWN_REJECTED'
+                  ? `Your release "${newTitle}" status was updated to ${status.replaceAll('_', ' ')}.\n\nReason:\n${reason}`
                   : `Your release "${newTitle}" is now ${status.toLowerCase().replaceAll('_', ' ')}.`;
 
         const response = await fetch('https://api.resend.com/emails', {
@@ -489,69 +494,4 @@ export const onRequestPatch = async ({
   }
 };
 
-export const onRequestDelete = async ({ request, env, params }: { request: Request; env: Env; params: { id: string } }) => {
-  try {
-    const user = await currentUser(request, env);
-    if (!user) return json({ error: 'Please sign in.' }, 401);
-    if (user.role !== 'ADMIN') return json({ error: 'Administrator access required.' }, 403);
-
-    const sql = db(env);
-    const rows = await sql`
-      SELECT r."id", r."status", r."royaltyCount", r."royaltyEligible", r."streamCount",
-             (SELECT COUNT(*)::int FROM "StreamReport" sr WHERE sr."releaseId" = r."id") AS "streamReportCount",
-             (SELECT COUNT(*)::int FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "takedownCount"
-      FROM "Release" r WHERE r."id" = ${params.id} LIMIT 1
-    `;
-    if (!rows.length) return json({ error: 'Release not found.' }, 404);
-    const release = rows[0];
-    if (String(release.status) !== 'SUBMITTED') {
-      return json({ error: 'Only releases with status exactly SUBMITTED can be deleted.' }, 409);
-    }
-    if (release.royaltyEligible || Number(release.royaltyCount || 0) !== 0 || Number(release.streamCount || 0) !== 0 || Number(release.streamReportCount || 0) > 0 || Number(release.takedownCount || 0) > 0) {
-      return json({ error: 'This release has financial or historical records and is protected from deletion.' }, 409);
-    }
-
-    const assets = await sql`SELECT "objectKey" FROM "Asset" WHERE "releaseId" = ${params.id}`;
-    // Conditional delete rechecks status and financial guards to prevent a race.
-    const deleted = await sql`
-      DELETE FROM "Release" r
-      WHERE r."id" = ${params.id}
-        AND r."status" = 'SUBMITTED'
-        AND r."royaltyEligible" = FALSE
-        AND r."royaltyCount" = 0
-        AND r."streamCount" = 0
-        AND NOT EXISTS (SELECT 1 FROM "StreamReport" sr WHERE sr."releaseId" = r."id")
-        AND NOT EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id")
-      RETURNING r."id"
-    `;
-    if (!deleted.length) return json({ error: 'The release changed or became protected. Refresh and try again.' }, 409);
-
-    try {
-      await sql`
-        INSERT INTO "AuditLog" ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
-        VALUES (${crypto.randomUUID()}, ${user.id}, 'RELEASE_DELETED', 'Release', ${params.id}, ${JSON.stringify({ previousStatus: 'SUBMITTED', assetCount: assets.length })}::jsonb, NOW())
-      `;
-    } catch (auditError) {
-      console.error('Release deletion audit log failed:', auditError);
-    }
-
-    let storageCleanupComplete = true;
-    if (assets.length && env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
-      const client = new S3Client({ region: 'auto', endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY } });
-      for (const asset of assets) {
-        try {
-          await client.send(new DeleteObjectCommand({ Bucket: 'fpp-platform-files', Key: String(asset.objectKey) }));
-        } catch (storageError) {
-          storageCleanupComplete = false;
-          console.error('Deleted release but could not clean up its R2 object:', storageError);
-        }
-      }
-    } else if (assets.length) {
-      storageCleanupComplete = false;
-    }
-    return json({ ok: true, storageCleanupComplete, message: storageCleanupComplete ? 'Release deleted.' : 'Release deleted from FPP. One or more storage objects may require cleanup.' });
-  } catch (error) {
-    console.error('Release deletion failed:', error);
-    return json({ error: 'Could not delete release.' }, 500);
-  }
-};
+export const onRequestDelete = async () => json({ error: 'Release deletion is available only to the owning client for Draft or Submitted releases.' }, 403);

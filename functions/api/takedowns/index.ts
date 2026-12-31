@@ -50,11 +50,19 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
               AND t."status" IN ('SUBMITTED', 'IN_PROCESS')
           )
         RETURNING r."id"
+      ), created_request AS (
+        INSERT INTO "TakedownRequest" ("id", "userId", "releaseId", "reason", "status", "createdAt", "updatedAt")
+        SELECT ${id}, ${user.id}, "id", ${reason}, 'SUBMITTED', NOW(), NOW()
+        FROM eligible_release
+        RETURNING "id", "releaseId"
+      ), audit AS (
+        INSERT INTO "AuditLog" ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
+        SELECT ${crypto.randomUUID()}, ${user.id}, 'RELEASE_STATUS_UPDATED', 'Release', c."releaseId",
+          ${JSON.stringify({ previousStatus: 'LIVE', newStatus: 'TAKEDOWN_REQUESTED', takedownRequestId: id, reason })}::jsonb, NOW()
+        FROM created_request c
+        RETURNING "id"
       )
-      INSERT INTO "TakedownRequest" ("id", "userId", "releaseId", "reason", "status", "createdAt", "updatedAt")
-      SELECT ${id}, ${user.id}, "id", ${reason}, 'SUBMITTED', NOW(), NOW()
-      FROM eligible_release
-      RETURNING "id"
+      SELECT c."id" FROM created_request c CROSS JOIN audit
     `;
     if (!inserted.length) {
       const existing = await sql`SELECT "id", "status" FROM "Release" WHERE "id"=${releaseId} AND "ownerId"=${user.id} LIMIT 1`;

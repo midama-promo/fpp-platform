@@ -161,7 +161,7 @@ export const onRequestPost = async ({
       )
     `;
 
-    await sendFppTemplate(env, user.email, 'fpp-withdrawal-status', {
+    await sendFppTemplate(env, user.email, 'a794502d-3223-4b45-91fd-7c6636b36546', {
       CLIENT_NAME: displayName(user.name),
       STATUS: 'PENDING',
       AMOUNT: (requestedScaled / SCALE).toFixed(2),
@@ -172,7 +172,7 @@ export const onRequestPost = async ({
 
     const admins = await getFppAdminEmails(env);
     if (admins.length) {
-      await sendFppTemplate(env, admins, 'fpp-withdrawal-admin', {
+      await sendFppTemplate(env, admins, '439fdae5-4c24-4618-8936-12cb9fd74d85', {
         CLIENT_NAME: displayName(user.name),
         CLIENT_EMAIL: user.email,
         AMOUNT: (requestedScaled / SCALE).toFixed(2),

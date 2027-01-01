@@ -72,7 +72,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     }
     const release = await sql`SELECT "title" FROM "Release" WHERE "id"=${releaseId} LIMIT 1`;
     const releaseTitle = String(release[0]?.title || 'Untitled release');
-    await sendFppTemplate(env, user.email, 'fpp-release-status', {
+    await sendFppTemplate(env, user.email, 'ee4040ab-0f9f-425b-8bd0-eba1281c830a', {
       CLIENT_NAME: displayName(user.name),
       RELEASE_TITLE: releaseTitle,
       RELEASE_STATUS: 'Takedown Requested',
@@ -84,7 +84,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     }, `fpp-takedown-client:${id}`);
     const admins = await getFppAdminEmails(env);
     if (admins.length) {
-      await sendFppTemplate(env, admins, 'fpp-takedown-admin', {
+      await sendFppTemplate(env, admins, 'd5e7fdb0-9799-424e-b54e-9749181d796f', {
         CLIENT_NAME: displayName(user.name),
         CLIENT_EMAIL: user.email,
         RELEASE_TITLE: releaseTitle,

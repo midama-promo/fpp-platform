@@ -99,7 +99,7 @@ export const onRequestPost = async ({
     const mailSent = await sendFppTemplate(
       env,
       email,
-      'fpp-verification-code',
+      '90471796-2ea3-4029-acd1-ac0dd4fbcf10',
       {
         CLIENT_NAME: 'there',
         CODE: code,

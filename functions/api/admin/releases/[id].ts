@@ -436,7 +436,7 @@ export const onRequestPatch = async ({
         : status === 'DELIVERED'
           ? 'Open pre-save link'
           : 'Open your FPP workspace';
-      emailSent = await sendFppTemplate(env, old.email, 'fpp-release-status', {
+      emailSent = await sendFppTemplate(env, old.email, 'ee4040ab-0f9f-425b-8bd0-eba1281c830a', {
         CLIENT_NAME: displayName(old.clientName),
         RELEASE_TITLE: newTitle,
         RELEASE_STATUS: statusLabel,

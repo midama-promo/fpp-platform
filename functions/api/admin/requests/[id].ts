@@ -33,7 +33,7 @@ export const onRequestPatch = async ({ request, env, params }: {
         WHERE "id"=${params.id}
       `;
       const emailSent = String(oac[0].status) !== status
-        ? await sendFppTemplate(env, String(oac[0].email), 'fpp-oac-status', {
+        ? await sendFppTemplate(env, String(oac[0].email), '403285ef-8e21-45bf-a9ab-f60015f2711b', {
             CLIENT_NAME: displayName(oac[0].name),
             STATUS: status.replaceAll('_', ' '),
             STATUS_MESSAGE: status === 'COMPLETED'
@@ -76,7 +76,7 @@ export const onRequestPatch = async ({ request, env, params }: {
         WHERE "id"=${params.id}
       `;
       const emailSent = String(withdrawal[0].status) !== status
-        ? await sendFppTemplate(env, String(withdrawal[0].email), 'fpp-withdrawal-status', {
+        ? await sendFppTemplate(env, String(withdrawal[0].email), 'a794502d-3223-4b45-91fd-7c6636b36546', {
             CLIENT_NAME: displayName(withdrawal[0].name),
             STATUS: status,
             AMOUNT: Number(withdrawal[0].amount || 0).toFixed(2),

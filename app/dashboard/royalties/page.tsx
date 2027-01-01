@@ -215,14 +215,15 @@ export default function Royalties() {
               <input
                 required
                 type="number"
-                min="0.01"
+                min="10"
                 max={data?.balance || 0}
                 step="0.01"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder="Amount (USD)"
+                placeholder="Amount (USD) — minimum $10"
                 className={`${inputClass} tabular-nums`}
               />
+              <p className="text-xs text-zinc-400">Minimum withdrawal: $10.00 USD. Your available balance must cover the requested amount.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   required
@@ -274,7 +275,7 @@ export default function Royalties() {
               </p>
               <button
                 disabled={
-                  busy || Number(amount) <= 0 || Number(amount) > Number(data?.balance || 0)
+                  busy || !Number.isFinite(Number(amount)) || Number(amount) < 10 || Number(amount) > Number(data?.balance || 0)
                 }
                 className="rounded-xl bg-white p-3 text-sm font-semibold text-black disabled:opacity-50"
               >

@@ -9,7 +9,7 @@ type RequestData = { oac: any[]; withdrawals: any[] };
 type ModalState = { id: string; status: string; label: string } | null;
 
 function payoutFields(value: string) {
-  try { const data = JSON.parse(value || '{}'); return [['Account holder', data.accountName], ['Bank', data.bankName], ['Account number', data.accountNumber], ['Branch code', data.branchCode], ['Country', data.country]].filter((item) => String(item[1] || '').trim()); } catch { return [['Payout details', value || 'Not available']]; }
+  try { const data = JSON.parse(value || '{}'); return [['Account holder', data.accountName], ['Bank', data.bankName], ['Account number', data.accountNumber], ['Branch code', data.branchCode], ['SWIFT / BIC', data.swiftCode], ['Country', data.country]].filter((item) => String(item[1] || '').trim()); } catch { return [['Payout details', value || 'Not available']]; }
 }
 
 export default function Requests() {

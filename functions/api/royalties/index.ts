@@ -2,6 +2,7 @@ import { currentUser, db, json, type Env } from '../../_lib/auth';
 import { displayName, getFppAdminEmails, sendFppTemplate } from '../../_lib/email';
 
 const SCALE = 10000;
+const MIN_WITHDRAWAL_AMOUNT = 10;
 
 function toScaled(value: unknown): number {
   const num = Number(value || 0);
@@ -93,6 +94,10 @@ export const onRequestPost = async ({
       bank = null;
     }
 
+    if (Number.isFinite(amount) && amount < MIN_WITHDRAWAL_AMOUNT) {
+      return json({ error: 'The minimum withdrawal amount is $10.00 USD.' }, 400);
+    }
+
     if (
       !Number.isFinite(amount) ||
       amount <= 0 ||
@@ -106,7 +111,8 @@ export const onRequestPost = async ({
       !String(bank.accountNumber || '').trim() ||
       !String(bank.branchCode || '').trim() ||
       !String(bank.country || '').trim() ||
-      Object.keys(bank).some((key) => !['accountName', 'bankName', 'accountNumber', 'branchCode', 'country'].includes(key)) ||
+      (bank.swiftCode !== undefined && (typeof bank.swiftCode !== 'string' || bank.swiftCode.length > 50)) ||
+      Object.keys(bank).some((key) => !['accountName', 'bankName', 'accountNumber', 'branchCode', 'swiftCode', 'country'].includes(key)) ||
       payoutDetails.length > 2000
     ) {
       return json(

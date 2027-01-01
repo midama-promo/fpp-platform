@@ -35,6 +35,7 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
             bankName: String(decoded.bankName || ''),
             accountNumber: String(decoded.accountNumber || ''),
             branchCode: String(decoded.branchCode || ''),
+            swiftCode: String(decoded.swiftCode || ''),
             country: String(decoded.country || ''),
           });
         } catch {

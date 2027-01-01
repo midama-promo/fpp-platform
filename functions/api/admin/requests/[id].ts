@@ -82,7 +82,9 @@ export const onRequestPatch = async ({ request, env, params }: {
             AMOUNT: Number(withdrawal[0].amount || 0).toFixed(2),
             CURRENCY: String(withdrawal[0].currency || 'USD'),
             ADMIN_NOTE: note || 'No additional note was provided.',
-            APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+            APP_URL: status === 'COMPLETED'
+              ? `${env.APP_URL || 'https://fpp.midamapromo.co.za'}/dashboard/royalties`
+              : (env.APP_URL || 'https://fpp.midamapromo.co.za'),
           }, `fpp-withdrawal-status:${params.id}:${withdrawal[0].status}:${status}`)
         : false;
       return json({ ok: true, emailSent });

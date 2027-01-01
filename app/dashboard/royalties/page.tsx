@@ -322,9 +322,19 @@ export default function Royalties() {
                           </p>
                         )}
                       </div>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold">
-                        {String(withdrawal.status).replaceAll('_', ' ')}
-                      </span>
+                      <div className="flex flex-col items-end gap-2">
+                        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold">
+                          {String(withdrawal.status).replaceAll('_', ' ')}
+                        </span>
+                        {withdrawal.status === 'COMPLETED' && withdrawal.proofAssetKey && (
+                          <a
+                            href={`/api/withdrawals/proof?withdrawalId=${encodeURIComponent(withdrawal.id)}`}
+                            className="text-xs font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200"
+                          >
+                            Download proof of payment
+                          </a>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -1,5 +1,4 @@
 import { createHash, randomInt } from 'node:crypto';
-import { Resend } from 'resend';
 import { prisma } from '@/lib/prisma';
 
 const hash = (value: string) => createHash('sha256').update(`${process.env.SESSION_SECRET}:${value}`).digest('hex');
@@ -11,14 +10,28 @@ export async function sendLoginCode(email: string) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   await prisma.otpCode.create({ data: { email: normalized, codeHash: hash(code), expiresAt: new Date(Date.now() + 10 * 60_000) } });
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) throw new Error('Email service is not configured.');
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const result = await resend.emails.send({
-    from: process.env.EMAIL_FROM,
-    to: normalized,
-    subject: 'Your FPP sign-in code',
-    text: `Your Further Processing Project sign-in code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM,
+      to: [normalized],
+      template: {
+        id: 'fpp-verification-code',
+        variables: {
+          CLIENT_NAME: 'there',
+          CODE: code,
+          EXPIRY_MINUTES: '10',
+          PURPOSE: 'sign in to your FPP workspace',
+          APP_URL: process.env.APP_URL || 'https://fpp.midamapromo.co.za',
+        },
+      },
+    }),
   });
-  if (result.error) throw new Error('Unable to send login email.');
+  if (!response.ok) throw new Error('Unable to send login email.');
 }
 
 export async function verifyLoginCode(email: string, code: string) {

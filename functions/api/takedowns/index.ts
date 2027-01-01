@@ -1,4 +1,5 @@
 import { currentUser, db, json, type Env } from '../../_lib/auth';
+import { displayName, getFppAdminEmails, sendFppTemplate } from '../../_lib/email';
 
 export const onRequestGet = async ({ request, env }: { request: Request; env: Env }) => {
   try {
@@ -68,6 +69,28 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       const existing = await sql`SELECT "id", "status" FROM "Release" WHERE "id"=${releaseId} AND "ownerId"=${user.id} LIMIT 1`;
       if (!existing.length) return json({ error: 'Release not found.' }, 404);
       return json({ error: 'Only a Live release without an active takedown request can be submitted.' }, 409);
+    }
+    const release = await sql`SELECT "title" FROM "Release" WHERE "id"=${releaseId} LIMIT 1`;
+    const releaseTitle = String(release[0]?.title || 'Untitled release');
+    await sendFppTemplate(env, user.email, 'fpp-release-status', {
+      CLIENT_NAME: displayName(user.name),
+      RELEASE_TITLE: releaseTitle,
+      RELEASE_STATUS: 'Takedown Requested',
+      STATUS_MESSAGE: 'Your takedown request has been received and is awaiting processing.',
+      REASON: reason,
+      RESOURCE_LINK_LABEL: 'Open your FPP workspace',
+      RESOURCE_LINK_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+      APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+    }, `fpp-takedown-client:${id}`);
+    const admins = await getFppAdminEmails(env);
+    if (admins.length) {
+      await sendFppTemplate(env, admins, 'fpp-takedown-admin', {
+        CLIENT_NAME: displayName(user.name),
+        CLIENT_EMAIL: user.email,
+        RELEASE_TITLE: releaseTitle,
+        REASON: reason,
+        APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+      }, `fpp-takedown-admin:${id}`);
     }
     return json({ ok: true, id, status: 'TAKEDOWN_REQUESTED' }, 201);
   } catch (error) {

@@ -1,4 +1,5 @@
 import { currentUser, db, json, type Env } from '../../_lib/auth';
+import { displayName, getFppAdminEmails, sendFppTemplate } from '../../_lib/email';
 
 const SCALE = 10000;
 
@@ -160,6 +161,27 @@ export const onRequestPost = async ({
       )
     `;
 
+    await sendFppTemplate(env, user.email, 'fpp-withdrawal-status', {
+      CLIENT_NAME: displayName(user.name),
+      STATUS: 'PENDING',
+      AMOUNT: (requestedScaled / SCALE).toFixed(2),
+      CURRENCY: 'USD',
+      ADMIN_NOTE: 'Your withdrawal request has been received and is awaiting review.',
+      APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+    }, `fpp-withdrawal-client:${id}`);
+
+    const admins = await getFppAdminEmails(env);
+    if (admins.length) {
+      await sendFppTemplate(env, admins, 'fpp-withdrawal-admin', {
+        CLIENT_NAME: displayName(user.name),
+        CLIENT_EMAIL: user.email,
+        AMOUNT: (requestedScaled / SCALE).toFixed(2),
+        CURRENCY: 'USD',
+        PAYOUT_NAME: payoutName,
+        PAYOUT_METHOD: payoutMethod,
+        APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+      }, `fpp-withdrawal-admin:${id}`);
+    }
     return json({ ok: true, id, status: 'PENDING' }, 201);
   } catch (error) {
     console.error('Royalty withdrawal POST failed:', error);

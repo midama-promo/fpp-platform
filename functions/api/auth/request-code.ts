@@ -1,5 +1,6 @@
 
 import { db, json, sha256, type Env } from '../../_lib/auth';
+import { sendFppTemplate } from '../../_lib/email';
 
 export const onRequestPost = async ({
   request,
@@ -95,28 +96,21 @@ export const onRequestPost = async ({
 
     stage = 'email delivery';
 
-    const mail = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
+    const mailSent = await sendFppTemplate(
+      env,
+      email,
+      'fpp-verification-code',
+      {
+        CLIENT_NAME: 'there',
+        CODE: code,
+        EXPIRY_MINUTES: '10',
+        PURPOSE: 'sign in to your FPP workspace',
+        APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
       },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM,
-        to: [email],
-        subject: 'Your FPP sign-in code',
-        text: `Your Further Processing Project sign-in code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
-      }),
-    });
+      `fpp-login-code:${id}`,
+    );
 
-    if (!mail.ok) {
-      const providerError = await mail.text();
-
-      console.error('Resend email rejected:', {
-        status: mail.status,
-        response: providerError,
-      });
-
+    if (!mailSent) {
       return json({
         error: 'The email provider could not send your sign-in code. Please try again later.',
       }, 503);

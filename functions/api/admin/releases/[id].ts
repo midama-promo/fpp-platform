@@ -1,4 +1,5 @@
 import { currentUser, db, json, type Env } from '../../../_lib/auth';
+import { displayName, sendFppTemplate } from '../../../_lib/email';
 import { isValidHttpsUrl } from '../../../_lib/r2';
 
 const STATUSES = [
@@ -64,7 +65,7 @@ export const onRequestPatch = async ({
         r."smartlinkUrl",
         r."type",
         EXISTS (SELECT 1 FROM "TakedownRequest" td WHERE td."releaseId" = r."id") AS "hasTakedown",
-        u."email"
+        u."email", u."name" AS "clientName"
       FROM "Release" r
       JOIN "User" u ON u."id" = r."ownerId"
       WHERE r."id" = ${params.id}
@@ -411,45 +412,40 @@ export const onRequestPatch = async ({
       `;
 
     let emailSent = false;
-    if (env.RESEND_API_KEY && env.EMAIL_FROM) {
-      try {
-        const message =
-          status === 'LIVE'
-            ? `Your release "${newTitle}" is now live. Smartlink: ${nextSmartlinkUrl || ''}`
-            : status === 'DELIVERED'
-              ? `Your release "${newTitle}" has been delivered to stores. Pre-save link: ${nextPresaveUrl || ''}`
-              : status === 'CORRECTIONS_REQUIRED'
-                ? `Your release "${newTitle}" needs corrections:\n\n${reason}`
-                : status === 'REJECTED' || status === 'TAKEDOWN_REJECTED'
-                  ? `Your release "${newTitle}" status was updated to ${status.replaceAll('_', ' ')}.\n\nReason:\n${reason}`
-                  : `Your release "${newTitle}" is now ${status.toLowerCase().replaceAll('_', ' ')}.`;
-
-        const response = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: env.EMAIL_FROM,
-            to: [old.email],
-            subject: `FPP release update: ${newTitle}`,
-            text: `${message}\n\nSign in to your FPP workspace:\n${env.APP_URL || 'https://fpp-platform.pages.dev'}`,
-          }),
-        });
-
-        if (!response.ok) {
-          console.error(
-            'Resend rejected status email:',
-            response.status,
-            await response.text()
-          );
-        } else {
-          emailSent = true;
-        }
-      } catch (error) {
-        console.error('Status email failed:', error);
-      }
+    if (previousStatus !== status) {
+      const statusLabel = status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+      const statusMessages: Record<string, string> = {
+        IN_REVIEW: 'Your release has entered the review queue.',
+        PROCESSING: 'Your release is being processed.',
+        DELIVERED: 'Your release has been delivered to stores. Store processing times may vary.',
+        LIVE: 'Your release is now live. Use the smartlink below to access it.',
+        CORRECTIONS_REQUIRED: 'Please review the requested corrections and update your submission.',
+        REJECTED: 'Your release has been rejected. Please review the reason below.',
+        TAKEDOWN_REQUESTED: 'Your takedown request has been received and is awaiting processing.',
+        TAKEDOWN_PROCESSING: 'Your takedown request is being processed.',
+        TAKEDOWN_COMPLETED: 'The takedown process has been marked as completed.',
+        TAKEDOWN_REJECTED: 'Your takedown request has been rejected. Please review the reason below.',
+      };
+      const resourceUrl = status === 'LIVE'
+        ? (nextSmartlinkUrl || env.APP_URL || 'https://fpp.midamapromo.co.za')
+        : status === 'DELIVERED'
+          ? (nextPresaveUrl || env.APP_URL || 'https://fpp.midamapromo.co.za')
+          : (env.APP_URL || 'https://fpp.midamapromo.co.za');
+      const resourceLabel = status === 'LIVE'
+        ? 'Open release smartlink'
+        : status === 'DELIVERED'
+          ? 'Open pre-save link'
+          : 'Open your FPP workspace';
+      emailSent = await sendFppTemplate(env, old.email, 'fpp-release-status', {
+        CLIENT_NAME: displayName(old.clientName),
+        RELEASE_TITLE: newTitle,
+        RELEASE_STATUS: statusLabel,
+        STATUS_MESSAGE: statusMessages[status] || 'Your release status has been updated.',
+        REASON: reason || 'No additional note was provided.',
+        RESOURCE_LINK_LABEL: resourceLabel,
+        RESOURCE_LINK_URL: resourceUrl,
+        APP_URL: env.APP_URL || 'https://fpp.midamapromo.co.za',
+      }, `fpp-release-status:${params.id}:${previousStatus}:${status}`);
     }
 
     return json({

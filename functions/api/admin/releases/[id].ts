@@ -365,51 +365,85 @@ export const onRequestPatch = async ({
       `;
     }
 
-    await sql`
-      UPDATE "Release"
-      SET
-        "status" = ${status}::"ReleaseStatus",
-        "royaltyEligible" = CASE WHEN ${status} = 'LIVE' THEN TRUE ELSE "royaltyEligible" END,
-        "correctionReason" = ${status === 'CORRECTIONS_REQUIRED' ? reason : null},
-        "rejectionReason" = ${status === 'REJECTED' ? reason : null},
-        "correctionFields" = ${JSON.stringify(
-          status === 'CORRECTIONS_REQUIRED' ? correctionFields : []
-        )}::jsonb,
-        "updatedAt" = NOW()
-      WHERE "id" = ${params.id}
-    `;
-
     if (status.startsWith('TAKEDOWN_')) {
       const requestStatus = status === 'TAKEDOWN_REQUESTED' ? 'SUBMITTED'
         : status === 'TAKEDOWN_PROCESSING' ? 'IN_PROCESS'
         : status === 'TAKEDOWN_COMPLETED' ? 'COMPLETED' : 'REJECTED';
-      await sql`
-        UPDATE "TakedownRequest"
-        SET "status" = ${requestStatus}::"RequestStatus",
-            "adminNote" = CASE WHEN ${status === 'TAKEDOWN_REJECTED'} THEN ${reason} ELSE "adminNote" END,
-            "updatedAt" = NOW()
-        WHERE "releaseId" = ${params.id}
-          AND "id" = (SELECT "id" FROM "TakedownRequest" WHERE "releaseId" = ${params.id} ORDER BY "createdAt" DESC LIMIT 1)
-      `;
-    }
 
-    await sql`
-        INSERT INTO "AuditLog"
-          ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
-        VALUES (
-          ${crypto.randomUUID()},
-          ${user.id},
-          'RELEASE_STATUS_UPDATED',
-          'Release',
-          ${params.id},
-          ${JSON.stringify({
-            previousStatus,
-            newStatus: status,
-            reason: reason || null,
-          })}::jsonb,
-          NOW()
+      // Keep the release and its latest takedown request in sync atomically.
+      // Requiring the request row here prevents an admin status change from
+      // silently updating only the Release when the request record is missing.
+      const changed = await sql`
+        WITH latest_request AS (
+          SELECT "id"
+          FROM "TakedownRequest"
+          WHERE "releaseId" = ${params.id}
+          ORDER BY "createdAt" DESC, "id" DESC
+          LIMIT 1
+        ), updated_release AS (
+          UPDATE "Release"
+          SET "status" = ${status}::"ReleaseStatus",
+              "correctionReason" = NULL,
+              "rejectionReason" = NULL,
+              "correctionFields" = '[]'::jsonb,
+              "updatedAt" = NOW()
+          WHERE "id" = ${params.id}
+            AND EXISTS (SELECT 1 FROM latest_request)
+          RETURNING "id"
+        ), updated_request AS (
+          UPDATE "TakedownRequest"
+          SET "status" = ${requestStatus}::"RequestStatus",
+              "adminNote" = CASE WHEN ${status === 'TAKEDOWN_REJECTED'} THEN ${reason} ELSE "adminNote" END,
+              "updatedAt" = NOW()
+          WHERE "id" = (SELECT "id" FROM latest_request)
+            AND EXISTS (SELECT 1 FROM updated_release)
+          RETURNING "id"
+        ), audit AS (
+          INSERT INTO "AuditLog"
+            ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
+          SELECT ${crypto.randomUUID()}, ${user.id}, 'RELEASE_STATUS_UPDATED', 'Release', ${params.id},
+            ${JSON.stringify({ previousStatus, newStatus: status, reason: reason || null })}::jsonb, NOW()
+          WHERE EXISTS (SELECT 1 FROM updated_request)
+          RETURNING "id"
         )
+        SELECT "id" FROM updated_request
       `;
+      if (!changed.length) {
+        return json({ error: 'No takedown request exists for this release. Ask the client to submit a takedown request first.' }, 409);
+      }
+    } else {
+      await sql`
+        UPDATE "Release"
+        SET
+          "status" = ${status}::"ReleaseStatus",
+          "royaltyEligible" = CASE WHEN ${status} = 'LIVE' THEN TRUE ELSE "royaltyEligible" END,
+          "correctionReason" = ${status === 'CORRECTIONS_REQUIRED' ? reason : null},
+          "rejectionReason" = ${status === 'REJECTED' ? reason : null},
+          "correctionFields" = ${JSON.stringify(
+            status === 'CORRECTIONS_REQUIRED' ? correctionFields : []
+          )}::jsonb,
+          "updatedAt" = NOW()
+        WHERE "id" = ${params.id}
+      `;
+
+      await sql`
+          INSERT INTO "AuditLog"
+            ("id", "actorId", "action", "entityType", "entityId", "metadata", "createdAt")
+          VALUES (
+            ${crypto.randomUUID()},
+            ${user.id},
+            'RELEASE_STATUS_UPDATED',
+            'Release',
+            ${params.id},
+            ${JSON.stringify({
+              previousStatus,
+              newStatus: status,
+              reason: reason || null,
+            })}::jsonb,
+            NOW()
+          )
+        `;
+    }
 
     let emailSent = false;
     if (previousStatus !== status) {

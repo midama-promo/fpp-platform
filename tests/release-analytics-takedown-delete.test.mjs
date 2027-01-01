@@ -66,3 +66,20 @@ test('failed R2 deletions are durably queued and admin-only retries are exposed'
   assert.match(retry, /DeleteObjectCommand/);
   assert.match(retry, /DELETE FROM \"StorageCleanup\"/);
 });
+
+
+test('admin takedown lifecycle updates release, request, and audit atomically', () => {
+  const api = read('functions/api/admin/releases/[id].ts');
+  assert.match(api, /WITH latest_request AS/);
+  assert.match(api, /updated_release AS/);
+  assert.match(api, /updated_request AS/);
+  assert.match(api, /WHERE EXISTS \(SELECT 1 FROM updated_request\)/);
+  assert.match(api, /No takedown request exists for this release/);
+});
+
+test('defensive migration ensures all takedown lifecycle enum values exist', () => {
+  const migration = read('prisma/migrations/202701010001_repair_takedown_status_enums/migration.sql');
+  for (const status of ['TAKEDOWN_REQUESTED', 'TAKEDOWN_PROCESSING', 'TAKEDOWN_COMPLETED', 'TAKEDOWN_REJECTED']) {
+    assert.match(migration, new RegExp(`ADD VALUE IF NOT EXISTS '${status}'`));
+  }
+});

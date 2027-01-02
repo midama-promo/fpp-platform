@@ -55,6 +55,14 @@ export const onRequestPatch = async ({
 
     const sql = db(env);
 
+    // Runtime compatibility guard: some Cloudflare deployments publish the
+    // Pages Functions before the Neon migration has been applied. Add the
+    // lifecycle enum labels in separate committed statements before using them.
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_REQUESTED'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_PROCESSING'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_COMPLETED'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_REJECTED'`;
+
     const existing = await sql`
       SELECT
         r."id",

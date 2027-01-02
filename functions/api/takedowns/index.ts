@@ -6,6 +6,14 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
     const user = await currentUser(request, env);
     if (!user) return json({ error: 'Please sign in.' }, 401);
     const sql = db(env);
+
+    // Runtime compatibility guard: some Cloudflare deployments publish the
+    // Pages Functions before the Neon migration has been applied. Add the
+    // lifecycle enum labels in separate committed statements before using them.
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_REQUESTED'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_PROCESSING'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_COMPLETED'`;
+    await sql`ALTER TYPE "ReleaseStatus" ADD VALUE IF NOT EXISTS 'TAKEDOWN_REJECTED'`;
     const requests = await sql`
       SELECT t."id", t."releaseId", r."title" AS "releaseTitle",
              r."status" AS "releaseStatus", t."reason", t."status",

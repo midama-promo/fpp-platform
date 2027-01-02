@@ -83,3 +83,12 @@ test('defensive migration ensures all takedown lifecycle enum values exist', () 
     assert.match(migration, new RegExp(`ADD VALUE IF NOT EXISTS '${status}'`));
   }
 });
+
+test('takedown endpoints ensure lifecycle enum values exist before writing statuses', () => {
+  const admin = read('functions/api/admin/releases/[id].ts');
+  const client = read('functions/api/takedowns/index.ts');
+  for (const status of ['TAKEDOWN_REQUESTED', 'TAKEDOWN_PROCESSING', 'TAKEDOWN_COMPLETED', 'TAKEDOWN_REJECTED']) {
+    assert.ok(admin.includes(`ADD VALUE IF NOT EXISTS '${status}'`));
+  }
+  assert.ok(client.includes(`ADD VALUE IF NOT EXISTS 'TAKEDOWN_REQUESTED'`));
+});
